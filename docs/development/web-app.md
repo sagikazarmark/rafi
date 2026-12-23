@@ -98,10 +98,13 @@ Organizer forms use [dioform](https://crates.io/crates/dioform) (typed fields, v
 They are rendered with components from the
 [dioxus-daisyui-components](https://github.com/sagikazarmark/dioxus-daisyui-components) registry: input and textarea
 fields, switch, buttons, alert dialogs, dropdown menu, tabs and toasts. The components are installed into
-`apps/web/src/components/` with:
+`apps/web/src/components/` from registry revision
+[`612818f`](https://github.com/sagikazarmark/dioxus-daisyui-components/tree/612818f8af32e90732689ca112ab916830ef817f).
+To refresh them from `apps/web`:
 
 ```sh
-dx components add <name> --path <registry checkout>
+dx components add alert_dialog button dropdown_menu field input switch tabs textarea toast \
+  --force --path /path/to/dioxus-daisyui-components
 ```
 
 **Treat `apps/web/src/components/` as vendored**: update it by re-installing (`--force`), not by editing.

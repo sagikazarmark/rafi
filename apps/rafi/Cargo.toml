@@ -24,7 +24,7 @@ mock-drand = ["rafi-server/mock-drand"]
 [dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false, features = ["tokio", "http1"] }
-dioxus-clerk = { version = "0.8", features = ["server"] }
+dioxus-clerk = { workspace = true, features = ["server"] }
 rafi-server = { workspace = true }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal"] }
 tracing = { workspace = true }

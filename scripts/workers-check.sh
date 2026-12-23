@@ -115,7 +115,7 @@ migrate testbeds/store-d1 rafi-store-d1-check
 migrate testbeds/cloudflare rafi-cloudflare-check
 
 step "rafi-store's conformance suite on D1"
-serve testbeds/store-d1 8789 /
+serve testbeds/store-d1 8789 /healthz
 report="$(curl -s -m 60 -w '\n%{http_code}' http://127.0.0.1:8789/)"
 echo "$report" | head -1
 [ "$(echo "$report" | tail -1)" = "200" ] || { echo "store conformance scenarios failed" >&2; exit 1; }

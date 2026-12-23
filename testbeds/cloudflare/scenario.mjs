@@ -27,11 +27,11 @@ async function post(path) {
 }
 
 class Phone {
-  constructor(name) {
+  constructor(name, headers = {}) {
     this.name = name;
     this.views = [];
     this.closed = null;
-    this.ws = new WebSocket(`${wsBase}/partyline/raffle/${raffle}?v=1`);
+    this.ws = new WebSocket(`${wsBase}/partyline/raffle/${raffle}?v=1`, { headers });
     this.ws.onmessage = (m) => {
       if (m.data === "pong") return;
       const frame = JSON.parse(m.data);
@@ -70,9 +70,9 @@ check(await anna.until((p) => p.last?.state === "closed"), "phones see registrat
 await post("/freeze");
 check(await anna.until((p) => p.last?.state === "frozen"), "phones see the freeze");
 
-// A second phone joins mid-evening and gets the latest view at once.
-const bence = new Phone("bence");
-check(await bence.until((p) => p.last?.state === "frozen"), "a late socket starts from the latest view");
+// A client-supplied Partyline header must not override the raffle in the URL.
+const bence = new Phone("bence", { "x-partyline-channel": "raffle/other" });
+check(await bence.until((p) => p.last?.state === "frozen"), "a late socket gets the raffle's latest view despite a forged channel header");
 
 // A room reconnecting at once (an eviction, a deploy: partyline retries from
 // half a second) reads the raffle once, not once per phone: the gate reads
