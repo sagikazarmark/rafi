@@ -1,8 +1,90 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use dioxus::core::AttributeValue;
 use dioxus::prelude::*;
 use dioxus_primitives::alert_dialog;
 use dioxus_primitives::dioxus_attributes::attributes;
 use dioxus_primitives::merge_attributes;
+
+/// Marks everything outside an open alert dialog `inert`, and unwinds it.
+///
+/// The primitive sets `aria-modal` and traps Tab, and that is all: a screen
+/// reader's browse-mode cursor, a pointer, or a programmatic `focus()` can
+/// still reach the content behind the modal. `inert` closes all three at
+/// once. The primitive renders the dialog inline rather than portalling it,
+/// so the walk climbs from the dialog to `<body>`, marking each ancestor's
+/// other children.
+///
+/// Only the top modal marks the page. Clear the previous walk first: it may
+/// have marked an ancestor of the new modal, even before that modal mounted.
+/// The tag distinguishes our marks from the application's own `inert`.
+///
+/// A copy of the dialog's blob rather than an import of it: components
+/// install independently, so each carries its own. Carried at all until the
+/// Primitive grows the behaviour; the README's Deviations entry is where its
+/// edges are recorded.
+const INERT_JS: &str = r#"
+    const [previous, id] = await dioxus.recv();
+
+    for (const element of document.querySelectorAll("[data-inert-by]")) {
+        if (element.getAttribute("data-inert-by") !== previous) continue;
+        element.removeAttribute("data-inert-by");
+        element.inert = false;
+    }
+
+    let node = id === null ? null : document.getElementById(id);
+    while (node && node !== document.body && node.parentElement) {
+        for (const sibling of node.parentElement.children) {
+            if (sibling === node || sibling.inert) continue;
+            sibling.setAttribute("data-inert-by", id);
+            sibling.inert = true;
+        }
+        node = node.parentElement;
+    }
+"#;
+
+/// Dialog and AlertDialog install independently. Both use this same root
+/// context type so sibling branches share one stack. Key it by scope so an
+/// id change updates the walk without changing the order the modals opened.
+fn use_modal_layer(
+    id: Memo<String>,
+    active: impl Fn() -> bool + 'static,
+) -> impl Fn() -> bool + Copy {
+    let scope = dioxus_core::current_scope_id();
+    let mut stack = use_root_context(|| {
+        CopyValue::new_in_scope(Vec::<(ScopeId, String)>::new(), ScopeId::ROOT)
+    });
+    let mut update = move |id: Option<String>| {
+        let mut layers = stack.write();
+        let previous = layers.last().map(|(_, id)| id.clone());
+        let index = layers.iter().position(|(owner, _)| *owner == scope);
+        match (index, id) {
+            (None, Some(id)) => layers.push((scope, id)),
+            (Some(i), Some(id)) => layers[i].1 = id,
+            (Some(i), None) => {
+                layers.remove(i);
+            }
+            (None, None) => return,
+        }
+        let current = layers.last().map(|(_, id)| id);
+        if current != previous.as_ref() {
+            let _ = document::eval(INERT_JS).send((previous, current));
+        }
+    };
+    use_effect(move || update(active().then(&*id)));
+    use_drop(move || update(None));
+
+    // The primitive's document listeners also see focus, pointer and Escape
+    // events in the modal above this one. Ignore their dismissal requests.
+    move || {
+        stack
+            .read()
+            .iter()
+            .rev()
+            .skip(1)
+            .any(|(owner, _)| *owner == scope)
+    }
+}
 
 /// daisyUI's placement axis for an alert dialog, which places the box within the
 /// modal.
@@ -192,7 +274,9 @@ pub fn AlertDialogRoot(
     /// The id of this element. Declared rather than left to the attribute
     /// list, because the primitive generates one and then looks the element up
     /// by it; an id that arrived as an attribute would be written over the one
-    /// it is looking for.
+    /// it is looking for. When the caller supplies none, one is generated
+    /// here rather than left to the primitive, whose own id this component
+    /// cannot see and the `inert` walk below has to find the element by.
     #[props(default)]
     id: ReadSignal<Option<String>>,
     /// The controlled open state of the dialog.
@@ -208,6 +292,11 @@ pub fn AlertDialogRoot(
     children: Element,
 ) -> Element {
     let mut uncontrolled = use_signal(|| default_open);
+
+    let generated_id = use_alert_dialog_id();
+    let dialog_id = use_memo(move || id().unwrap_or_else(&*generated_id));
+
+    let covered = use_modal_layer(dialog_id, move || open().unwrap_or(uncontrolled()));
 
     // Both are read here rather than inside the markup, and eagerly rather
     // than only when the other is absent, so that this component subscribes to
@@ -228,9 +317,12 @@ pub fn AlertDialogRoot(
 
     rsx! {
         alert_dialog::AlertDialogRoot {
-            id,
+            id: Some(dialog_id()),
             open: Some(is_open),
-            on_open_change: move |open| {
+            on_open_change: move |open: bool| {
+                if !open && covered() {
+                    return;
+                }
                 uncontrolled.set(open);
                 on_open_change.call(open);
             },
@@ -372,6 +464,21 @@ pub fn AlertDialogAction(
     }
 }
 
+// `GlobalAttributes` and `button` both define `autofocus`, so naming it on `AlertDialogAction`
+// would be ambiguous (E0034, DioxusLabs/dioxus#5271). Inherent methods win method resolution and
+// forward to the element's own attribute, as `button { .. }` resolves it. Unused, they would warn
+// in an app that installs this Component. Remove once upstream resolves the conflict (ADR-0034).
+#[allow(dead_code)]
+impl<F> AlertDialogActionPropsBuilder<F>
+where
+    Self: dioxus_elements::extensions::ButtonExtension,
+{
+    /// The `button` element's `autofocus` attribute.
+    pub fn autofocus(self, value: impl dioxus::dioxus_core::IntoAttributeValue) -> Self {
+        dioxus_elements::extensions::ButtonExtension::autofocus(self, value)
+    }
+}
+
 /// The button that declines it, carrying daisyUI's `btn` class.
 ///
 /// It closes the dialog the same way [`AlertDialogAction`] does. The two are
@@ -399,6 +506,21 @@ pub fn AlertDialogCancel(
 
     rsx! {
         alert_dialog::AlertDialogCancel { on_click, attributes: merged, {children} }
+    }
+}
+
+// `GlobalAttributes` and `button` both define `autofocus`, so naming it on `AlertDialogCancel`
+// would be ambiguous (E0034, DioxusLabs/dioxus#5271). Inherent methods win method resolution and
+// forward to the element's own attribute, as `button { .. }` resolves it. Unused, they would warn
+// in an app that installs this Component. Remove once upstream resolves the conflict (ADR-0034).
+#[allow(dead_code)]
+impl<F> AlertDialogCancelPropsBuilder<F>
+where
+    Self: dioxus_elements::extensions::ButtonExtension,
+{
+    /// The `button` element's `autofocus` attribute.
+    pub fn autofocus(self, value: impl dioxus::dioxus_core::IntoAttributeValue) -> Self {
+        dioxus_elements::extensions::ButtonExtension::autofocus(self, value)
     }
 }
 
@@ -436,6 +558,28 @@ pub fn AlertDialog(
             AlertDialogContent { id, attributes, {children} }
         }
     }
+}
+
+/// Generates a runtime-unique id for an alert dialog the caller left unnamed.
+///
+/// The primitive would generate one itself, but its helper is private and the
+/// `inert` effect has to know the id to find the element by, so the id is
+/// settled here and passed down; the primitive honours a supplied id over its
+/// own. The same idiom as `checkbox/primitive.rs`, `fullstack!` included, so
+/// a server render and its hydration agree on the id.
+fn use_alert_dialog_id() -> Signal<String> {
+    static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+
+    #[allow(unused_mut)]
+    let mut initial_value = use_hook(|| {
+        let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
+        format!("daisyui-alert-dialog-{id}")
+    });
+    fullstack! {
+        let server_id = use_server_cached(move || initial_value.clone());
+        initial_value = server_id;
+    }
+    use_signal(|| initial_value)
 }
 
 /// Takes the class out of a merged attribute list, so that it can be passed to

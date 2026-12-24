@@ -18,6 +18,7 @@
 
 use std::{cell::Cell, time::Duration};
 
+use futures_util::lock::Mutex;
 use partyline_worker::{Hub, HubConfig, close, reject};
 use rafi_lifecycle::live::Snapshot;
 use rafi_live_client::{ParticipantChannel, ParticipantView};
@@ -66,6 +67,8 @@ pub struct RaffleRoom {
     env: Env,
     /// Set first thing by destroy; checked after every `await`.
     destroyed: Cell<bool>,
+    /// Only one connecting socket refreshes a stale read at a time.
+    connecting: Mutex<()>,
     /// The last read of the raffle: when (`Date.now()`), and whether it still
     /// takes sockets. Stands in for a read while fresh ([`COALESCE_MS`]).
     read: Cell<Option<(f64, bool)>>,
@@ -149,7 +152,7 @@ impl RaffleRoom {
             return Ok((Decision::Ignore, false));
         };
         let accepts = snapshot.accepts_sockets();
-        let decision = self.apply(raffle_id, &snapshot).await?;
+        let decision = self.apply(raffle_id, &snapshot)?;
         self.read.set(Some((Self::now_ms(), accepts)));
         Ok((decision, accepts))
     }
@@ -157,6 +160,12 @@ impl RaffleRoom {
     /// Whether the raffle takes sockets, from the last read if it is fresh
     /// ([`COALESCE_MS`]), otherwise from a [`refresh`](Self::refresh).
     async fn accepts(&self, raffle_id: &str) -> Result<bool> {
+        // D1 is external I/O: more upgrades can arrive while the first
+        // one is reading. Check freshness after that read completes.
+        let _guard = self.connecting.lock().await;
+        if self.destroyed.get() {
+            return Ok(false);
+        }
         if let Some((at, accepts)) = self.read.get()
             && Self::now_ms() - at < COALESCE_MS
         {
@@ -168,7 +177,7 @@ impl RaffleRoom {
     /// Applies the publish rule to a snapshot. Everything up to and including
     /// the fan-out runs without awaiting, so the stored version and the
     /// published view can't diverge.
-    async fn apply(&self, raffle_id: &str, snapshot: &Snapshot) -> Result<Decision> {
+    fn apply(&self, raffle_id: &str, snapshot: &Snapshot) -> Result<Decision> {
         let view = raffle::view(snapshot);
         let (seen, last) = match self.meta() {
             Some((_, seen, last)) => (seen, last),
@@ -178,7 +187,7 @@ impl RaffleRoom {
         match decision {
             Decision::Publish => {
                 self.save(raffle_id, view.v, Some(&view))?;
-                self.hub.publish(&view).await?;
+                self.hub.publish_now(&view)?;
             }
             Decision::Unchanged => self.save(raffle_id, view.v, None)?,
             Decision::Stale { .. } | Decision::Ignore => {}
@@ -220,7 +229,7 @@ impl RaffleRoom {
             let view = raffle::view(&snapshot);
             let (seen, last) = self.meta().map_or((0, None), |(_, s, l)| (s, l));
             if decide(true, seen, last.as_ref(), &view) == Decision::Publish {
-                self.hub.publish(&view).await?;
+                self.hub.publish_now(&view)?;
             }
         }
         for ws in self.hub.state().get_websockets() {
@@ -243,6 +252,7 @@ impl DurableObject for RaffleRoom {
             hub,
             env,
             destroyed: Cell::new(false),
+            connecting: Mutex::new(()),
             read: Cell::new(None),
             reads: Cell::new(0),
         }

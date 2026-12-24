@@ -15,7 +15,7 @@ Without devenv, you need each of these, with a way to install it:
 | Rust stable, with `wasm32-unknown-unknown` | everything | `rustup target add wasm32-unknown-unknown` ([rustup](https://rustup.rs)) |
 | `just` | every recipe | `cargo install just --locked`, or `brew install just` |
 | `dx` **0.7.10**, matching the Dioxus version | the web app and the participant page | `cargo install dioxus-cli@0.7.10 --locked` |
-| `wasm-bindgen-cli` at `Cargo.lock`'s version | the participant page | `cargo install wasm-bindgen-cli --version 0.2.129 --locked` |
+| `wasm-bindgen-cli` at `Cargo.lock`'s version | the participant page | `cargo install wasm-bindgen-cli --version 0.2.130 --locked` |
 | `wasm-opt` (binaryen) | the participant page | `brew install binaryen`, or `apt install binaryen` |
 | `tailwindcss` 4 (the standalone CLI) | the stylesheet (`just css`) | `brew install tailwindcss`, or a binary from [its releases](https://github.com/tailwindlabs/tailwindcss/releases) on the path |
 | Node and npm | daisyUI (`apps/web/package.json`), wrangler | [nodejs.org](https://nodejs.org), or `brew install node` |
@@ -25,7 +25,7 @@ Without devenv, you need each of these, with a way to install it:
 | `wrangler` 4 | Workers | `npm install -g wrangler@4` |
 | `jq` | the deploy script and its checks (`scripts/cloudflare-deploy-test.sh`, `just cloudflare-deploy-test`, `just cloudflare-tarball-check`, `just workers`) | your system's, or `brew install jq` |
 | `gzip`, `brotli` | the precompressed variants of the web app and the participant page | your system's, or `brew install brotli` |
-| `worker-build` 0.8 | Workers | `cargo install worker-build --version ^0.8 --locked` |
+| `worker-build` 0.9 | Workers | `cargo install worker-build --version ^0.9 --locked` |
 | `cargo-audit`, `cargo-deny` | `just audit`, `just deny` | `cargo install cargo-audit cargo-deny --locked` |
 | a Chrome | the browser checks (`just workers`) | devenv installs one (`google-chrome`, on Linux and macOS); without devenv, `google-chrome` or `chromium` on the path, or name yours in `CHROMIUM` |
 

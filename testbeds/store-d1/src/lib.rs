@@ -18,9 +18,8 @@ use rafi_store::{
 };
 use worker::{Context, Env, Request, Response, Result, event};
 
-/// Local D1 has one database, so each scenario starts by emptying it. Every
-/// request runs the whole suite on it again (`workers-check.sh`'s readiness
-/// probe is one), so nothing may outlive a scenario.
+/// Local D1 has one database, so each scenario starts by emptying it.
+/// Nothing may outlive a scenario.
 struct D1(Db);
 
 impl Harness for D1 {
@@ -62,7 +61,11 @@ impl Harness for D1 {
 }
 
 #[event(fetch)]
-async fn fetch(_req: Request, env: Env, _ctx: Context) -> Result<Response> {
+async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
+    // A retried readiness probe must not start another suite on the same DB.
+    if req.path() == "/healthz" {
+        return Response::ok("ready");
+    }
     let verdicts = conformance::run_all(&D1(Db::d1(env.d1("DB")?))).await;
     let failed = verdicts
         .iter()

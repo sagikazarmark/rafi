@@ -150,8 +150,10 @@ pub async fn connect(env: &Env, raffle_id: &str, req: Request) -> Result<Respons
     if !open {
         return reject(close::FORBIDDEN, "live updates ended");
     }
-    // Forward the upgrade, carrying the raffle ID and nothing the client could forge.
+    // The hub trusts these headers. With neither, it serves the object's
+    // own channel (the raffle ID) without any client-supplied tags.
     let headers = req.headers().clone();
+    headers.delete("x-partyline-channel")?;
     headers.delete("x-partyline-tags")?;
     headers.set(RAFFLE_HEADER, raffle_id)?;
     let mut init = RequestInit::new();

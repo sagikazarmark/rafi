@@ -6,6 +6,7 @@ mod fairness;
 mod forms;
 mod live;
 mod problem;
+mod route;
 mod screen;
 mod verify;
 
@@ -14,10 +15,7 @@ use dioxus_icons::lucide::{
     BookOpen, Dice5, Monitor, Moon, QrCode, ShieldCheck, Sparkles, Sun, Ticket, Trophy, WifiOff,
 };
 
-use admin::{AdminHome, RaffleAdmin};
-use fairness::Fairness;
-use screen::Screen;
-use verify::Verify;
+pub use route::Route;
 
 use crate::components::toast::{ToastBlock, ToastProvider};
 
@@ -59,31 +57,6 @@ const _: Asset = asset!(
     "/assets/fonts/OFL.txt",
     AssetOptions::builder().with_hash_suffix(false)
 );
-
-#[derive(Debug, Clone, Routable, PartialEq)]
-#[rustfmt::skip]
-pub enum Route {
-    #[route("/")]
-    Home {},
-    #[nest("/admin")]
-        #[layout(AdminLayout)]
-            #[route("/")]
-            AdminHome {},
-            // The tab in the URL (`?tab=people`): a reload mid-evening comes
-            // back to it.
-            #[route("/r/:id?:tab")]
-            RaffleAdmin { id: String, tab: Option<String> },
-        #[end_layout]
-    #[end_nest]
-    #[route("/s/:slug")]
-    Screen { slug: String },
-    #[route("/v/:slug")]
-    Verify { slug: String },
-    #[route("/fairness")]
-    Fairness {},
-    #[route("/:..segments")]
-    NotFound { segments: Vec<String> },
-}
 
 #[component]
 pub fn App() -> Element {
@@ -385,7 +358,9 @@ fn AdminBehindSignIn() -> Element {
     let key = use_hook(crate::config::clerk_publishable_key);
     match key {
         Some(key) => rsx! {
-            dioxus_clerk::ClerkProvider { publishable_key: key,
+            dioxus_clerk::ClerkProvider {
+                publishable_key: key,
+                after_sign_out_url: Route::AdminHome {}.to_string(),
                 AdminShell {
                     trailing: rsx! {
                         dioxus_clerk::OrganizationSwitcher {}

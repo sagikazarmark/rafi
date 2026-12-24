@@ -1,6 +1,8 @@
 //! Raffles' lifecycle and settings: guards, defaults, registration, the
 //! organizer, deleting.
 
+use rafi_lifecycle::dates::Date;
+
 use super::*;
 
 #[tokio::test]
@@ -132,7 +134,8 @@ async fn rules_are_fixed_once_an_entrant_locks_them() {
     // The event date, the period, the privacy text and link lock with them,
     // and the refusal names what changed.
     let mut settings = admin.settings.clone();
-    settings.event_date = "2026-12-31".into();
+    settings.event_date = Date::of_utc(app.clock.now()).plus_days(1).iso();
+    settings.event_ends_at = None;
     settings.retention_days = 1;
     settings.privacy_url = "https://example.com/other".into();
     let refused = service::update_settings(&app, ACTOR, &raffle.id, settings).await;
@@ -525,22 +528,17 @@ async fn settings_refusals_over_http() {
         .await
         .unwrap();
 
-    let settings = |event_date: &str, retention_days: i64| {
-        let mut s = service::settings_of(&raffle);
-        s.event_date = event_date.into();
-        s.event_ends_at = None;
-        s.retention_days = retention_days;
-        format!(
-            r#"{{"id":"{}","settings":{}}}"#,
-            raffle.id,
-            serde_json::to_string(&s).unwrap()
+    let today = Date::of_utc(app.clock.now());
+    let save_date = |raffle: &RaffleRow, date: Date| {
+        let mut settings = service::settings_of(raffle);
+        settings.event_date = date.iso();
+        settings.event_ends_at = None;
+        admin_call(
+            "save_settings",
+            &serde_json::json!({ "id": raffle.id, "settings": settings }).to_string(),
         )
     };
-    let (status, _, body) = send(
-        &router,
-        admin_call("save_settings", &settings("2026-12-24", 7)),
-    )
-    .await;
+    let (status, _, body) = send(&router, save_date(&raffle, today.plus_days(1))).await;
     assert_eq!(status, StatusCode::CONFLICT, "{body}");
     let err: rafi_api::admin::ApiError = serde_json::from_str(&body).unwrap();
     assert_eq!(err.code, "settings_fixed");
@@ -551,20 +549,7 @@ async fn settings_refusals_over_http() {
 
     let fresh = create(&app, "dev", "Far").await;
     let far = raffles::get(&app.db, &fresh).await.unwrap().unwrap();
-    let mut s = service::settings_of(&far);
-    s.event_date = "2099-12-31".into();
-    s.event_ends_at = None;
-    let (status, _, body) = send(
-        &router,
-        admin_call(
-            "save_settings",
-            &format!(
-                r#"{{"id":"{fresh}","settings":{}}}"#,
-                serde_json::to_string(&s).unwrap()
-            ),
-        ),
-    )
-    .await;
+    let (status, _, body) = send(&router, save_date(&far, today.plus_days(367))).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
     assert!(body.contains("at most 366 days ahead"), "{body}");
 

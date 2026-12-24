@@ -187,9 +187,8 @@ pub fn Tabs(
 /// rule from the active one, so a wrapper around either would leave the tab
 /// unstyled and the panel invisible.
 ///
-/// The active tab is **Tier 1**. daisyUI's own rule is
-/// `.tab-active, [aria-selected=true], [aria-current=true], [aria-current=page]`
-/// and the primitive sets `aria-selected`, so nothing here emits a class for
+/// The active tab is **Tier 1**. daisyUI matches `[aria-selected=true]`
+/// and the Primitive sets `aria-selected`, so nothing here emits a class for
 /// it. Nor for the disabled state: the primitive sets the `disabled` attribute
 /// on the `button` it renders, which daisyUI matches directly.
 #[component]
@@ -229,6 +228,21 @@ pub fn TabTrigger(
             attributes: merged,
             {children}
         }
+    }
+}
+
+// `GlobalAttributes` and `button` both define `autofocus`, so naming it on `TabTrigger` would be
+// ambiguous (E0034, DioxusLabs/dioxus#5271). Inherent methods win method resolution and forward to
+// the element's own attribute, as `button { .. }` resolves it. Unused, they would warn in an app
+// that installs this Component. Remove once upstream resolves the conflict (ADR-0034).
+#[allow(dead_code)]
+impl<F> TabTriggerPropsBuilder<F>
+where
+    Self: dioxus_elements::extensions::ButtonExtension,
+{
+    /// The `button` element's `autofocus` attribute.
+    pub fn autofocus(self, value: impl dioxus::dioxus_core::IntoAttributeValue) -> Self {
+        dioxus_elements::extensions::ButtonExtension::autofocus(self, value)
     }
 }
 

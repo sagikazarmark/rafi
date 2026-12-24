@@ -16,7 +16,7 @@ dev = ["rafi-server/mock-drand"]
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 anyhow = { workspace = true }
 axum = { version = "0.8", default-features = false }
-dioxus-clerk = { version = "0.8", features = ["server", "worker"] }
+dioxus-clerk = { workspace = true, features = ["server", "worker"] }
 http = "1"
 http-body-util = "0.1"
 rafi-app = { workspace = true }
