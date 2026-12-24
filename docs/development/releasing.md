@@ -1,7 +1,7 @@
 # Releasing
 
-A release is a tag, `vX.Y.Z` (numbers only: no pre-releases); `.github/workflows/release.yaml` does the rest. What
-ships is the Cloudflare
+Start [Release](#publishing-a-release) from `main` in GitHub Actions. It creates the `vX.Y.Z` tag (numbers only:
+no pre-releases) and publishes the Cloudflare
 Workers release, one asset, `worker.tar.gz` (`just cloudflare-artifact`, packed by `just cloudflare-tarball`),
 with at the top level of the archive:
 
@@ -83,7 +83,8 @@ CI's `cloudflare` job (`just cloudflare-deploy-test`, `just cloudflare-tarball-c
 `testdata/cloudflare-installation` (an installation's configuration, as the deploy template ships it) with the
 tarball unpacked into `worker/` (the devenv's wrangler, the Workers' names read from its dry runs), at the
 configurations' top level and as a Wrangler environment (`[env.eu]` added to each configuration, with
-`RAFI_DO_JURISDICTION = "eu"`, `VERSION.eu`, `CLOUDFLARE_ENV=eu`). A release checks nothing: tag a commit CI passed.
+`RAFI_DO_JURISDICTION = "eu"`, `VERSION.eu`, `CLOUDFLARE_ENV=eu`). Wait for CI to pass on `main` before
+starting a release: the release doesn't repeat those checks.
 Locally, `just cloudflare-tarball-check <version>` builds and checks the same, in `build/cloudflare`.
 
 ## Building one by hand
@@ -92,14 +93,20 @@ Run the Artifact workflow by hand (**Actions > Artifact > Run workflow**, or `gh
 version=X.Y.Z`): it builds the tarball of the version given (`X.Y.Z`, required), uploads `worker.tar.gz` as the
 run's artifact and publishes nothing. It is never attested, so installations' workflows wouldn't take it.
 
-## The tag
+## Publishing a release
+
+Choose **Actions > Release > Run workflow** on `main`. For **bump**, choose `patch`, `minor` or `major` and
+leave **version** empty to bump the highest `vX.Y.Z` tag. Or leave **bump** at `version` and enter an exact
+version (`X.Y.Z` or `vX.Y.Z`). It must be newer than the latest release tag. From the CLI, use either:
 
 ```sh
-git tag -s vX.Y.Z -m "Rafi X.Y.Z"
-git push origin vX.Y.Z
+gh workflow run release.yaml --ref main -f bump=patch
+gh workflow run release.yaml --ref main -f version=X.Y.Z
 ```
 
-Only tags matching `vX.Y.Z` (numbers) run the workflow. It then:
+The first run creates the tag at the `main` commit selected when the run started. It then starts a second
+run, **Publish vX.Y.Z**, on that tag so installations can verify the source ref. Follow that run for the
+release result. It:
 
 1. builds the tarball of `X.Y.Z` (`artifact.yaml`, called; nothing is checked again: CI checked the commit
    before it was tagged);
@@ -111,7 +118,9 @@ Only tags matching `vX.Y.Z` (numbers) run the workflow. It then:
 3. publishes the release with `worker.tar.gz` its one asset (`gh release create`, which uploads the asset to a
    draft before publishing it, as immutable releases require).
 
-When a run fails, re-run its failed jobs: the run stays on the tag.
+If dispatch or publishing fails, re-run the failed jobs in that run. Starting a new bump from `main` would
+pick another version. To resume after the tag was created if the second run never started, use
+`gh workflow run release.yaml --ref vX.Y.Z -f version=vX.Y.Z`.
 
 A release's engine Worker is `rafi-engine-v<version, dashed>` (`rafi-engine-v0-2-0`).
 

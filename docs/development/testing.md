@@ -272,6 +272,6 @@ development server's. CI's `workers` job runs it. Testbeds are never deployed, a
 an installation's, its repository's workflows running a release's `deploy.sh` ([Cloudflare Workers](../operations/cloudflare.md)),
 and the dry runs above are its gate. The workflows themselves are checked with actionlint (`nix run
 nixpkgs#actionlint -- .github/workflows/*.y*ml`); installations' workflows are the deploy template's, and what they
-do on GitHub (the download, the attestation, the secrets) runs only there. A tag `vX.Y.Z` builds the release with
-`.github/workflows/artifact.yaml` (`just cloudflare-tarball`, no checks: CI ran them on the commit), then attests and publishes `worker.tar.gz`
-(`.github/workflows/release.yaml`).
+do on GitHub (the download, the attestation, the secrets) runs only there. The [Release workflow](releasing.md#publishing-a-release)
+creates a tag on `main` and dispatches itself on that tag. It builds with `.github/workflows/artifact.yaml`
+(`just cloudflare-tarball`, no checks: CI ran them on the commit), then attests and publishes `worker.tar.gz`.
