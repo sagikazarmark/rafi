@@ -99,7 +99,7 @@ They are rendered with components from the
 [dioxus-daisyui-components](https://github.com/sagikazarmark/dioxus-daisyui-components) registry: input and textarea
 fields, switch, buttons, alert dialogs, dropdown menu, tabs and toasts. The components are installed into
 `apps/web/src/components/` from registry revision
-[`612818f`](https://github.com/sagikazarmark/dioxus-daisyui-components/tree/612818f8af32e90732689ca112ab916830ef817f).
+[`9d44255`](https://github.com/sagikazarmark/dioxus-daisyui-components/tree/9d4425519961d6d8e9fc140f13dc252e35765e80).
 To refresh them from `apps/web`:
 
 ```sh
