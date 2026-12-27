@@ -14,7 +14,7 @@ let
   dx = dioxus.lib.platformFromCargoLock (tools // { inherit tailwindCli; });
   cf = workers.lib.platformFromCargoLock tools;
 
-  # Only workspace sources, never local builds, node_modules or .dev.vars.
+  # Keep docs, CI and other non-workspace changes out of the Rust build inputs.
   tracked = lib.fileset.gitTracked ./.;
   src = lib.fileset.toSource {
     root = ./.;
@@ -101,8 +101,14 @@ let
       VERSION = pkgs.writeText "VERSION" "${version}\n";
     };
   };
+  # Reproducible archive without a leading directory: installations unpack into worker/.
   tarball = pkgs.runCommand "worker.tar.gz" { allowedReferences = [ ]; } ''
-    bash ${./scripts/cloudflare-pack.sh} ${deployment} "$out"
+    tar -C ${deployment} \
+      --sort=name --mtime="@$SOURCE_DATE_EPOCH" \
+      --owner=0 --group=0 --numeric-owner --mode=u+rwX,go=rX \
+      --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+      --use-compress-program="gzip -9 -n" \
+      -cf "$out" VERSION app deploy.sh engine live migrations
   '';
 in
 pkgs.linkFarm "rafi-cloudflare-${version}" {
