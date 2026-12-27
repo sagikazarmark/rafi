@@ -121,17 +121,83 @@ in
     {
       dotenv.enable = true;
 
-      outputs.cloudflare = import ./cloudflare.nix {
-        inherit pkgs lib;
-        inherit (inputs) dioxus workers;
-        inherit (cfg) version;
-      };
+      outputs =
+        let
+          inherit (cfg) version;
+          builders = import ./nix/builders.nix {
+            inherit pkgs lib;
+            inherit (inputs) dioxus workers;
+          };
+          inherit (builders)
+            buildFrontend
+            buildWorker
+            buildWorkerBundle
+            buildWorkerDeployment
+            buildWorkerTarball
+            trackedSource
+            ;
 
-      outputs.release = pkgs.mkReleaseArtifacts {
-        name = "rafi";
-        inherit (cfg) version;
-        artifacts."worker.tar.gz" = "${config.outputs.cloudflare}/worker.tar.gz";
-      };
+          nodeModules = pkgs.importNpmLock.buildNodeModules {
+            npmRoot = ./apps/web;
+            inherit (pkgs) nodejs;
+          };
+          web = buildFrontend ./apps/web {
+            nativeBuildInputs = [ pkgs.nodejs ];
+            preBuild = ''
+              ln -s ${nodeModules}/node_modules apps/web/node_modules
+              export PATH="${nodeModules}/node_modules/.bin:$PATH"
+            '';
+          };
+          participant = buildFrontend ./apps/participant { injectLoadingScripts = false; };
+
+          # include_str! embeds each public/index.html with its hashed asset names.
+          app = buildWorker ./apps/worker-app {
+            env.RAFI_VERSION = version;
+            preBuild = ''
+              ln -s ${web} apps/web/build
+              ln -s ${participant} apps/participant/build
+            '';
+          };
+          engine = buildWorker ./apps/worker-engine { };
+          live = buildWorker ./apps/worker-live { };
+
+          deployment = buildWorkerDeployment {
+            pname = "rafi-cloudflare-deployment";
+            inherit version;
+            bundles = {
+              app = buildWorkerBundle {
+                worker = app;
+                files = {
+                  "assets/_headers" = ./apps/worker/_headers;
+                  "assets/assets" = "${web}/public/assets";
+                  "assets/participant/assets" = "${participant}/public/assets";
+                  "assets/participant/fallback.js" = "${participant}/public/fallback.js";
+                };
+              };
+              engine = buildWorkerBundle { worker = engine; };
+              live = buildWorkerBundle { worker = live; };
+            };
+            files = {
+              migrations = trackedSource ./migrations/sqlite (
+                lib.fileset.fileFilter (file: file.hasExt "sql") ./migrations/sqlite
+              );
+              "deploy.sh" = ./scripts/cloudflare-deploy.sh;
+              VERSION = pkgs.writeText "VERSION" "${version}\n";
+            };
+          };
+          tarball = buildWorkerTarball deployment;
+        in
+        {
+          cloudflare = pkgs.linkFarm "rafi-cloudflare-${version}" {
+            worker = deployment;
+            "worker.tar.gz" = tarball;
+          };
+          release = pkgs.mkReleaseArtifacts {
+            name = "rafi";
+            inherit version;
+            artifacts."worker.tar.gz" = tarball;
+          };
+        };
 
       packages = with pkgs; [
         just
