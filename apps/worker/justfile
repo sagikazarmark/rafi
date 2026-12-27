@@ -5,19 +5,23 @@ set ignore-comments
 assets:
     {{ just_executable() }} ../web/ build
     {{ just_executable() }} ../participant/ build
+    {{ just_executable() }} _assets
 
+# Nix supplies the same two public/ trees, read-only.
+_assets:
     rm -rf worker-assets
     mkdir -p worker-assets/participant
 
     # The web app's files, but its index.html: compiled into the Worker, which serves it with its CSP.
     cp -R ../web/build/public/. worker-assets/
-    rm worker-assets/index.html
 
     # The participant's hashed assets and its fallback, but its index.html (the page's loader): compiled in too.
     cp -R ../participant/build/public/assets worker-assets/participant/assets
     cp ../participant/build/public/fallback.js worker-assets/participant/
 
     # Cloudflare compresses at the edge: the precompressed variants are the native server's.
+    chmod -R u+w worker-assets
+    rm worker-assets/index.html
     find worker-assets -type f \( -name '*.gz' -o -name '*.br' \) -delete
 
     # Last: devenv takes _headers as the mark of a finished build.

@@ -89,6 +89,27 @@ Locally, `just cloudflare-tarball-check <version>` builds and checks the same, i
 
 ## Building one by hand
 
+### With Nix
+
+`devenv build outputs.release` collects just the files to upload (currently `worker.tar.gz`).
+`outputs.cloudflare` also contains the unpacked `worker/` directory. Both default to version `0.0.0`.
+To prepare a specific version under `result/` and check the archive in both Wrangler configurations,
+run this from the repository root in `devenv shell`:
+
+```sh
+out=$(devenv build --no-tui -O rafi.version:string 1.2.3 outputs.release | jq -er '."outputs.release"')
+nix build "$out" --out-link result
+./scripts/cloudflare-tarball-check.sh result/worker.tar.gz build/cloudflare/check
+```
+
+Add new source files and assets to Git first. [The build](../../cloudflare.nix) uses
+[dioxus.nix](https://github.com/sagikazarmark/dioxus.nix) for the web app and participant page and
+[workers.nix](https://github.com/sagikazarmark/workers.nix) for the three production Workers. The app Worker
+embeds the two generated HTML files and ships their matching assets. Nix fetches the Rust and npm dependencies
+from the lockfiles, so no local `npm install` or prior build is needed.
+
+### With GitHub Actions
+
 Run the Artifact workflow by hand (**Actions > Artifact > Run workflow**, or `gh workflow run artifact.yaml -f
 version=X.Y.Z`): it builds the tarball of the version given (`X.Y.Z`, required), uploads `worker.tar.gz` as the
 run's artifact and publishes nothing. It is never attested, so installations' workflows wouldn't take it.

@@ -230,7 +230,9 @@ them); the fake server is stopped on exit and on a signal). Then `just cloudflar
 builds it and checks it, in `build/cloudflare/check`: that the fixture's `wrangler.app.toml` puts the app on
 workers.dev by default (`workers_dev = true`, the custom domain's `routes` commented out); then the tarball's layout
 (each Worker's `index.js` and `index_bg.wasm` and nothing else of `worker-build`'s, the app's `assets/` beside them)
-and each Worker's exports checked, unpacked into a copy of the template's `worker/`, whose `worker/deploy.sh
+and each Worker's exports. It checks that both pages embedded in the app Worker reference the scripts in the
+archive and that those scripts reference the matching Wasm modules. The same script can check a
+[Nix build](releasing.md#with-nix). It unpacks the archive into a copy of the template's `worker/`, whose `worker/deploy.sh
 dry-run` (with the devenv's wrangler through `WRANGLER`, nothing installed, nothing asked of the network) copies
 no legal documents (the fixture has none) and dry-deploys the live Worker `rafi-live` (`DB`, `RAFFLE_ROOM` its own), the engine Worker
 `rafi-engine`, this release's `rafi-engine-v<version>` (`DB`, `RAFFLE_ROOM` defined in `rafi-live`, the identity

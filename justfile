@@ -115,7 +115,9 @@ cloudflare-artifact version=env("RAFI_VERSION", `git describe --tags --always --
     echo "{{ version }}" >"{{ out }}/VERSION"
 
 # Package a Cloudflare release of `version`.
-cloudflare-tarball version out="build/cloudflare": (cloudflare-artifact version out / "worker")
+cloudflare-tarball version out="build/cloudflare": (cloudflare-artifact version out / "worker") (_cloudflare-pack out)
+
+_cloudflare-pack out:
     rm -f "{{ absolute_path(out / "worker.tar.gz") }}"
 
     # The same bytes from the same files (sorted, every time source_date_epoch,

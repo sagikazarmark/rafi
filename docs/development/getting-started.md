@@ -63,16 +63,18 @@ Then open <http://localhost:8787/admin>. Draws use real drand, so they need inte
   devenv reserves it for the server, and `devenv up` stops if something else holds it.
 - `devenv up -d` runs in the background: `devenv processes logs rafi`, then `devenv down`.
 
-The stacks use dev auth: the server runs with `RAFI_DEV_AUTH`, and tells the web app so (`/config.js`). The `clerk`
-profile uses Clerk instead.
+The native and combined Worker stacks use dev auth: the server runs with `RAFI_DEV_AUTH`, and tells the web app
+so (`/config.js`). The `clerk` profile uses Clerk instead. The release artifact always uses Clerk.
 
 ### Profiles
 
 ```sh
 devenv --profile mock up                     # offline: the mock drand chain
 devenv --profile workers up                  # on Cloudflare Workers, under wrangler dev
+devenv --profile artifact up                 # the Nix release: three separate local Workers
 devenv --profile clerk up                    # Clerk instead of dev auth
 devenv --profile workers --profile clerk up  # profiles combine
+devenv --profile artifact --profile clerk up # sign in to the local release
 ```
 
 Each combination of profiles has its own state (`.devenv/profiles/<names>/state`): its own database, Restate and
@@ -88,6 +90,13 @@ local Workers state. Pass the same `--profile` flags to `devenv down` and `deven
   the placeholder legal documents from `testdata/legal` into their `legal/`) when their sources changed, when
   something else built them, or for the other auth. The first build takes a few minutes. The Worker's local data
   (D1, Durable Objects) lives in the profile's `state/wrangler/state/app` and is kept across restarts.
+- **`artifact`** builds and unpacks the [Nix release](releasing.md#with-nix) and runs its app, engine and live
+  Workers under `wrangler dev`. Open <http://127.0.0.1:8787/healthz> to see the version (`0.0.0` by default)
+  or <http://127.0.0.1:8787/terms> for a public page. It uses the installation fixture, the placeholder legal
+  documents and a shared local D1 database migrated from the archive. Local Restate signs requests with a key
+  generated in the profile's state directory. The release uses real drand and has no dev auth: add `--profile clerk`
+  with the keys below to sign in at `/admin`. Without it, the Clerk settings are placeholders for previewing
+  public pages. Restart `devenv --profile artifact up` after source changes; there's no live reload.
 - **`clerk`** signs the organizer in with Clerk. It needs `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, from
   [Clerk's dashboard](https://dashboard.clerk.com) (API keys; a development instance accepts `localhost`), in `.env`
   at the project root, which the shell loads. Both keys are the server's (or the app Worker's, which reads `.env`

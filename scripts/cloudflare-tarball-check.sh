@@ -80,7 +80,8 @@ $SHA256 "$TARBALL"
 listing="$(tar -tzf "$TARBALL")"
 top="$(echo "$listing" | cut -d/ -f1 | LC_ALL=C sort -u | tr '\n' ' ')"
 [ "$top" = "VERSION app deploy.sh engine live migrations " ] || fail "worker.tar.gz has at its top level: $top"
-for file in VERSION deploy.sh app/index.js app/index_bg.wasm app/assets/_headers engine/index.js \
+for file in VERSION deploy.sh app/index.js app/index_bg.wasm app/assets/_headers \
+  app/assets/assets/tailwind.css app/assets/participant/fallback.js engine/index.js \
   engine/index_bg.wasm live/index.js live/index_bg.wasm migrations/0001_init.sql; do
   grep -qx "$file" <<<"$listing" || fail "worker.tar.gz has no $file"
 done
@@ -92,6 +93,8 @@ done
 ! grep -vE '^migrations/([0-9]{4}_[a-z0-9_]+\.sql)?$' <<<"$(grep '^migrations/' <<<"$listing")" \
   || fail "worker.tar.gz has more than the D1 migrations' .sql files in migrations/"
 ! grep -q '^app/assets/legal' <<<"$listing" || fail "worker.tar.gz has app/assets/legal/: an installation's"
+! grep -Eq '^app/assets/((.*/)?index\.html|.*\.(gz|br))$' <<<"$listing" \
+  || fail "Workers Assets includes an embedded HTML page or a precompressed file"
 echo "ok   worker.tar.gz: VERSION, app/, engine/, live/, migrations/ and deploy.sh"
 
 # installation <dir>: a copy of the fixture with the tarball unpacked into its worker/.
@@ -173,6 +176,19 @@ check_dry_run() {
 step "the installation deploys it (dry run)"
 dir="$OUT/installation"
 installation "$dir"
+# Follow each embedded page's references through the glue to its WebAssembly.
+for client in web participant; do
+  assets="$dir/worker/app/assets"
+  if [ "$client" = participant ]; then assets="$assets/participant"; fi
+  glue=("$assets"/assets/rafi-"$client"-dxh*.js)
+  wasm=("$assets"/assets/rafi-"$client"_bg-dxh*.wasm)
+  [ "${#glue[@]}" = 1 ] && [ -s "${glue[0]}" ] || fail "expected one $client script"
+  [ "${#wasm[@]}" = 1 ] && [ -s "${wasm[0]}" ] || fail "expected one $client Wasm module"
+  LC_ALL=C grep -aFq "${glue[0]##*/}" "$dir/worker/app/index_bg.wasm" \
+    || fail "the app Worker doesn't reference ${glue[0]##*/}"
+  grep -Fq "${wasm[0]##*/}" "${glue[0]}" || fail "the $client script doesn't reference ${wasm[0]##*/}"
+done
+echo "ok   the app Worker links the bundled web and participant scripts and WebAssembly"
 # Each Worker's module exports (worker-build's index.js ends in one export
 # list): the RaffleRoom class is the live Worker's alone, since a Worker
 # exporting it would host a second class of that name.

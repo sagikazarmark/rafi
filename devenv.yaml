@@ -9,6 +9,20 @@ inputs:
     inputs:
       nixpkgs:
         follows: nixpkgs
+  dioxus:
+    url: github:sagikazarmark/dioxus.nix
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
+      rust-overlay:
+        follows: rust-overlay
+  workers:
+    url: github:sagikazarmark/workers.nix/v0.1.0
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
+      dioxus:
+        follows: dioxus
   extras:
     url: github:sagikazarmark/devenv-extras
     overlays:
