@@ -28,7 +28,12 @@ Without devenv, you need each of these, with a way to install it:
 | `cargo-audit`, `cargo-deny` | `just audit`, `just deny` | `cargo install cargo-audit cargo-deny --locked` |
 | a Chrome | the browser checks (`just workers`) | devenv installs one (`google-chrome`, on Linux and macOS); without devenv, `google-chrome` or `chromium` on the path, or name yours in `CHROMIUM` |
 
-Then run `npm ci` in `apps/web` to install the stylesheet tools.
+From the repository root, install the stylesheet tools and put the Tailwind CLI on your shell's `PATH`:
+
+```sh
+npm ci --prefix apps/web
+export PATH="$PWD/apps/web/node_modules/.bin:$PATH"
+```
 
 ## With devenv
 
