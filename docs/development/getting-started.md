@@ -5,7 +5,7 @@ Building and running Rafi on your machine. To deploy it, see [Operations](../ope
 ## Requirements
 
 [devenv](https://devenv.sh) provides everything at the versions CI uses ([`devenv.nix`](../../devenv.nix)), and
-runs `npm install` in `apps/web` when you enter the shell. CI runs every step in it, and every step is a recipe of
+runs `npm ci` in `apps/web` when you enter the shell. CI runs every step in it, and every step is a recipe of
 the [`justfile`](../../justfile): `just` lists them, `just ci` runs the same checks CI does ([Testing](testing.md)).
 
 Without devenv, you need each of these, with a way to install it:
@@ -17,8 +17,7 @@ Without devenv, you need each of these, with a way to install it:
 | `dx` **0.7.10**, matching the Dioxus version | the web app and the participant page | `cargo install dioxus-cli@0.7.10 --locked` |
 | `wasm-bindgen-cli` at `Cargo.lock`'s version | the participant page | `cargo install wasm-bindgen-cli --version 0.2.130 --locked` |
 | `wasm-opt` (binaryen) | the participant page | `brew install binaryen`, or `apt install binaryen` |
-| `tailwindcss` 4 (the standalone CLI) | the stylesheet (`just css`) | `brew install tailwindcss`, or a binary from [its releases](https://github.com/tailwindlabs/tailwindcss/releases) on the path |
-| Node and npm | daisyUI (`apps/web/package.json`), wrangler | [nodejs.org](https://nodejs.org), or `brew install node` |
+| Node and npm | Tailwind CSS, its CLI and daisyUI (`apps/web/package.json`), wrangler | [nodejs.org](https://nodejs.org), or `brew install node` |
 | `python3` | `tools/verify.py` | your system's, or `brew install python` |
 | `sqlite3` | inspecting the local database | your system's, or `brew install sqlite` |
 | `restate-server` 1.8 and `restate` | draws (the engine runs under Restate) | `brew install restatedev/tap/restate-server restatedev/tap/restate`, or [Restate's releases](https://github.com/restatedev/restate/releases); the end-to-end tests find the server through `RESTATE_SERVER_BIN` |
@@ -29,7 +28,7 @@ Without devenv, you need each of these, with a way to install it:
 | `cargo-audit`, `cargo-deny` | `just audit`, `just deny` | `cargo install cargo-audit cargo-deny --locked` |
 | a Chrome | the browser checks (`just workers`) | devenv installs one (`google-chrome`, on Linux and macOS); without devenv, `google-chrome` or `chromium` on the path, or name yours in `CHROMIUM` |
 
-Then `npm ci` in `apps/web` (daisyUI; the devenv shell does it on entry).
+Then run `npm ci` in `apps/web` to install the stylesheet tools.
 
 ## With devenv
 

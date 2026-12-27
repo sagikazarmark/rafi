@@ -125,7 +125,6 @@ in
         inherit pkgs lib;
         inherit (inputs) dioxus workers;
         inherit (cfg) version;
-        tailwindCli = config.languages.tailwindcss.package;
       };
 
       outputs.release = pkgs.mkReleaseArtifacts {
@@ -174,17 +173,12 @@ in
           targets = [ "wasm32-unknown-unknown" ];
         };
 
-        # daisyUI for apps/web/tailwind.css, installed on entering the shell.
+        # npm puts the Tailwind CLI on PATH for dx and installs daisyUI.
         javascript = {
           enable = true;
           directory = "${root}/apps/web";
           npm.enable = true;
           npm.install.enable = cfg.stack != "artifact";
-        };
-
-        # dx (built without downloads) runs this tailwindcss.
-        tailwindcss = {
-          enable = true;
         };
       };
 

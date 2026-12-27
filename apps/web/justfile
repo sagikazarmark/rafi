@@ -5,7 +5,7 @@ buildDir := "build"
 
 # Compile the stylesheet, for a plain cargo build or clippy (dx compiles it itself).
 css:
-    tailwindcss -i tailwind.css -o assets/tailwind.css --minify
+    ./node_modules/.bin/tailwindcss -i tailwind.css -o assets/tailwind.css --minify
 
 build out=buildDir:
     rm -rf {{ out }}/public/assets

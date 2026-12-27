@@ -4,14 +4,13 @@
   dioxus,
   workers,
   version,
-  tailwindCli,
 }:
 let
   tools = {
     inherit pkgs;
     lockFile = ./Cargo.lock;
   };
-  dx = dioxus.lib.platformFromCargoLock (tools // { inherit tailwindCli; });
+  dx = dioxus.lib.platformFromCargoLock tools;
   cf = workers.lib.platformFromCargoLock tools;
 
   # Keep docs, CI and other non-workspace changes out of the Rust build inputs.
@@ -61,8 +60,10 @@ let
     inherit (pkgs) nodejs;
   };
   web = frontend "web" {
+    nativeBuildInputs = [ pkgs.nodejs ];
     preBuild = ''
       ln -s ${nodeModules}/node_modules apps/web/node_modules
+      export PATH="${nodeModules}/node_modules/.bin:$PATH"
     '';
   };
 
