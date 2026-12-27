@@ -21,7 +21,7 @@ command = "worker-build --release"
 # The same static files as apps/worker. Other paths go to the Worker;
 # /restate/ is a 404 here.
 [assets]
-directory = "../worker/worker-assets"
+directory = "../worker/public"
 binding = "ASSETS"
 
 [[d1_databases]]

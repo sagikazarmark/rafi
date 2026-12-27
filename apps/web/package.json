@@ -1,8 +1,10 @@
 {
   "name": "rafi-web",
   "private": true,
-  "description": "daisyUI, the Tailwind plugin tailwind.css loads; dx runs its own standalone Tailwind CLI",
+  "description": "Tailwind CSS, its CLI and the daisyUI plugin for Rafi",
   "devDependencies": {
-    "daisyui": "5.8.3"
+    "@tailwindcss/cli": "4.3.5",
+    "daisyui": "5.8.3",
+    "tailwindcss": "4.3.5"
   }
 }

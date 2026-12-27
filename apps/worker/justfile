@@ -6,22 +6,22 @@ assets:
     {{ just_executable() }} ../web/ build
     {{ just_executable() }} ../participant/ build
 
-    rm -rf worker-assets
-    mkdir -p worker-assets/participant
+    rm -rf public
+    mkdir -p public/participant
 
     # The web app's files, but its index.html: compiled into the Worker, which serves it with its CSP.
-    cp -R ../web/build/public/. worker-assets/
-    rm worker-assets/index.html
+    cp -R ../web/build/public/. public/
+    rm public/index.html
 
     # The participant's hashed assets and its fallback, but its index.html (the page's loader): compiled in too.
-    cp -R ../participant/build/public/assets worker-assets/participant/assets
-    cp ../participant/build/public/fallback.js worker-assets/participant/
+    cp -R ../participant/build/public/assets public/participant/assets
+    cp ../participant/build/public/fallback.js public/participant/
 
     # Cloudflare compresses at the edge: the precompressed variants are the native server's.
-    find worker-assets -type f \( -name '*.gz' -o -name '*.br' \) -delete
+    find public -type f \( -name '*.gz' -o -name '*.br' \) -delete
 
     # Last: devenv takes _headers as the mark of a finished build.
-    cp _headers worker-assets/
+    cp _headers public/
 
 # Build the Worker as `wrangler deploy` builds it (`just build dev` as `wrangler dev --env dev` does).
 build features="":

@@ -5,7 +5,7 @@ Building and running Rafi on your machine. To deploy it, see [Operations](../ope
 ## Requirements
 
 [devenv](https://devenv.sh) provides everything at the versions CI uses ([`devenv.nix`](../../devenv.nix)), and
-runs `npm install` in `apps/web` when you enter the shell. CI runs every step in it, and every step is a recipe of
+runs `npm ci` in `apps/web` when you enter the shell. CI runs every step in it, and every step is a recipe of
 the [`justfile`](../../justfile): `just` lists them, `just ci` runs the same checks CI does ([Testing](testing.md)).
 
 Without devenv, you need each of these, with a way to install it:
@@ -17,8 +17,7 @@ Without devenv, you need each of these, with a way to install it:
 | `dx` **0.7.10**, matching the Dioxus version | the web app and the participant page | `cargo install dioxus-cli@0.7.10 --locked` |
 | `wasm-bindgen-cli` at `Cargo.lock`'s version | the participant page | `cargo install wasm-bindgen-cli --version 0.2.130 --locked` |
 | `wasm-opt` (binaryen) | the participant page | `brew install binaryen`, or `apt install binaryen` |
-| `tailwindcss` 4 (the standalone CLI) | the stylesheet (`just css`) | `brew install tailwindcss`, or a binary from [its releases](https://github.com/tailwindlabs/tailwindcss/releases) on the path |
-| Node and npm | daisyUI (`apps/web/package.json`), wrangler | [nodejs.org](https://nodejs.org), or `brew install node` |
+| Node and npm | Tailwind CSS, its CLI and daisyUI (`apps/web/package.json`), wrangler | [nodejs.org](https://nodejs.org), or `brew install node` |
 | `python3` | `tools/verify.py` | your system's, or `brew install python` |
 | `sqlite3` | inspecting the local database | your system's, or `brew install sqlite` |
 | `restate-server` 1.8 and `restate` | draws (the engine runs under Restate) | `brew install restatedev/tap/restate-server restatedev/tap/restate`, or [Restate's releases](https://github.com/restatedev/restate/releases); the end-to-end tests find the server through `RESTATE_SERVER_BIN` |
@@ -29,7 +28,12 @@ Without devenv, you need each of these, with a way to install it:
 | `cargo-audit`, `cargo-deny` | `just audit`, `just deny` | `cargo install cargo-audit cargo-deny --locked` |
 | a Chrome | the browser checks (`just workers`) | devenv installs one (`google-chrome`, on Linux and macOS); without devenv, `google-chrome` or `chromium` on the path, or name yours in `CHROMIUM` |
 
-Then `npm ci` in `apps/web` (daisyUI; the devenv shell does it on entry).
+From the repository root, install the stylesheet tools and put the Tailwind CLI on your shell's `PATH`:
+
+```sh
+npm ci --prefix apps/web
+export PATH="$PWD/apps/web/node_modules/.bin:$PATH"
+```
 
 ## With devenv
 
@@ -63,16 +67,18 @@ Then open <http://localhost:8787/admin>. Draws use real drand, so they need inte
   devenv reserves it for the server, and `devenv up` stops if something else holds it.
 - `devenv up -d` runs in the background: `devenv processes logs rafi`, then `devenv down`.
 
-The stacks use dev auth: the server runs with `RAFI_DEV_AUTH`, and tells the web app so (`/config.js`). The `clerk`
-profile uses Clerk instead.
+The native and combined Worker stacks use dev auth: the server runs with `RAFI_DEV_AUTH`, and tells the web app
+so (`/config.js`). The `clerk` profile uses Clerk instead. The release artifact always uses Clerk.
 
 ### Profiles
 
 ```sh
 devenv --profile mock up                     # offline: the mock drand chain
 devenv --profile workers up                  # on Cloudflare Workers, under wrangler dev
+devenv --profile artifact up                 # the Nix release: three separate local Workers
 devenv --profile clerk up                    # Clerk instead of dev auth
 devenv --profile workers --profile clerk up  # profiles combine
+devenv --profile artifact --profile clerk up # sign in to the local release
 ```
 
 Each combination of profiles has its own state (`.devenv/profiles/<names>/state`): its own database, Restate and
@@ -88,6 +94,13 @@ local Workers state. Pass the same `--profile` flags to `devenv down` and `deven
   the placeholder legal documents from `testdata/legal` into their `legal/`) when their sources changed, when
   something else built them, or for the other auth. The first build takes a few minutes. The Worker's local data
   (D1, Durable Objects) lives in the profile's `state/wrangler/state/app` and is kept across restarts.
+- **`artifact`** builds and unpacks the [Nix release](releasing.md#with-nix) and runs its app, engine and live
+  Workers under `wrangler dev`. Open <http://127.0.0.1:8787/healthz> to see the version (`0.0.0` by default)
+  or <http://127.0.0.1:8787/terms> for a public page. It uses the installation fixture, the placeholder legal
+  documents and a shared local D1 database migrated from the archive. Local Restate signs requests with a key
+  generated in the profile's state directory. The release uses real drand and has no dev auth: add `--profile clerk`
+  with the keys below to sign in at `/admin`. Without it, the Clerk settings are placeholders for previewing
+  public pages. Restart `devenv --profile artifact up` after source changes; there's no live reload.
 - **`clerk`** signs the organizer in with Clerk. It needs `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, from
   [Clerk's dashboard](https://dashboard.clerk.com) (API keys; a development instance accepts `localhost`), in `.env`
   at the project root, which the shell loads. Both keys are the server's (or the app Worker's, which reads `.env`
@@ -172,7 +185,7 @@ the engine's (`rafi-cloudflare-engine` under `/restate`, deployed as `apps/worke
 state (D1, Durable Objects) is kept across restarts in `apps/worker/.wrangler/state`:
 
 ```sh
-just apps/worker/ assets                                  # web app bundle + participant build -> apps/worker/worker-assets (no legal documents)
+just apps/worker/ assets                                  # web app bundle + participant build -> apps/worker/public (no legal documents)
 (cd apps/worker && wrangler d1 migrations apply rafi --local --env dev)
 (cd apps/worker && wrangler dev --env dev)   # http://127.0.0.1:8787, dev auth, mock drand
 # Restate with its ingress on :18080 (the dev Worker's RESTATE_INGRESS_URL), then register the engine, which is

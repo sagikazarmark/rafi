@@ -1,9 +1,8 @@
 /*
  * Rafi design system: Tailwind CSS v4 + daisyUI 5.
  *
- * `dx` compiles this file to assets/tailwind.css automatically (standalone
- * Tailwind CLI). daisyUI comes from npm (package.json): run `npm install` here
- * (devenv does on entering the shell) before the first build.
+ * `dx` compiles this file to assets/tailwind.css automatically. Run `npm ci`
+ * here for the Tailwind CLI and daisyUI (devenv does this on shell entry).
  */
 @import "tailwindcss" source(none);
 

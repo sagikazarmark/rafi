@@ -1,0 +1,3 @@
+{ buildFrontend }:
+
+buildFrontend ./. { injectLoadingScripts = false; }

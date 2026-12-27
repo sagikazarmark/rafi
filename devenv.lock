@@ -17,16 +17,40 @@
         "type": "github"
       }
     },
+    "dioxus": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "portable-rust": "portable-rust",
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798359279,
+        "narHash": "sha256-sYlPyyqtk3QT4dUT4LlBg17OxYmf9tL5vv+k6DX8DIQ=",
+        "owner": "sagikazarmark",
+        "repo": "dioxus.nix",
+        "rev": "1366f8fff5d1f2e9f770cd5551903e7b4f24b307",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sagikazarmark",
+        "repo": "dioxus.nix",
+        "type": "github"
+      }
+    },
     "extras": {
       "inputs": {
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797982786,
-        "narHash": "sha256-67MIlTj67u53iiD4jUWpKpE6JPGtjcLLWgR0nki3MhU=",
+        "lastModified": 1798386268,
+        "narHash": "sha256-4KqRCIIUBXEF8ewyqiGcypKGnIFEwTbGznTHKxE+q9I=",
         "owner": "sagikazarmark",
         "repo": "devenv-extras",
-        "rev": "85ce344608207623c000920090a76d0b7d46027d",
+        "rev": "549ea3a828809bf9d1814dae99827f584731dec7",
         "type": "github"
       },
       "original": {
@@ -142,14 +166,42 @@
         "type": "github"
       }
     },
+    "portable-rust": {
+      "inputs": {
+        "nixpkgs": [
+          "dioxus",
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "dioxus",
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798275753,
+        "narHash": "sha256-LU1JbFgfcaqoHlkbcthufFifNB3/Y0kfxh7KPLXEGxk=",
+        "owner": "sagikazarmark",
+        "repo": "portable-rust.nix",
+        "rev": "376e0cfb07b3a65d751b7b4574a8ed98975eee88",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sagikazarmark",
+        "ref": "v0.1.0",
+        "repo": "portable-rust.nix",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "devenv": "devenv",
+        "dioxus": "dioxus",
         "extras": "extras",
         "nix-restate": "nix-restate",
         "nixpkgs": "nixpkgs_2",
         "nixpkgs-multiverse": "nixpkgs-multiverse",
-        "rust-overlay": "rust-overlay"
+        "rust-overlay": "rust-overlay",
+        "workers": "workers"
       }
     },
     "rust-overlay": {
@@ -169,6 +221,30 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "workers": {
+      "inputs": {
+        "dioxus": [
+          "dioxus"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798399543,
+        "narHash": "sha256-2jANFz6H3WUqWB7CIODLfZUW8017eXkkKwhgYDky+eM=",
+        "owner": "sagikazarmark",
+        "repo": "workers.nix",
+        "rev": "e223f2f34966cfad1981689c3483d033d9b07d50",
+        "type": "github"
+      },
+      "original": {
+        "owner": "sagikazarmark",
+        "ref": "v0.2.0",
+        "repo": "workers.nix",
         "type": "github"
       }
     }

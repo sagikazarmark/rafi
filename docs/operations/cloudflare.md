@@ -163,7 +163,7 @@ organization that made them, stay with the development instance's accounts. Move
 
 Nothing of an installation's is compiled in: one build serves every installation. A release's one asset,
 `worker.tar.gz`, built by `.github/workflows/artifact.yaml` and attested by `.github/workflows/release.yaml`, holds `VERSION`, `app/` (the app Worker,
-`index.js` and `index_bg.wasm`, and its static files, `assets/`), `engine/` and `live/` (each Worker's `index.js` and
+`index.js` and `index_bg.wasm`, and its static files, `public/`), `engine/` and `live/` (each Worker's `index.js` and
 `index_bg.wasm`), `migrations/` (the D1 migrations) and `deploy.sh`
 (`scripts/cloudflare-deploy.sh`), so a release deploys with its own logic ([Releasing](../development/releasing.md)).
 The installation is the operator's repository, created from the deploy template (a template repository, in the
@@ -173,8 +173,8 @@ works; its configuration as a test fixture here: `testdata/cloudflare-installati
   when that file exists);
 - `wrangler.app.toml`, `wrangler.engine.toml`, `wrangler.live.toml`: the three Workers' shapes as this repository
   ships them (`apps/worker-app/wrangler.toml` and the others; `scripts/workers-check.sh` checks they agree),
-  pointed at `worker/` (`main = "worker/app/index.js"` and the others), with the operator's database ID, the app's address (workers.dev, or a custom domain) and
-  Restate public key;
+  pointed at `worker/` (`main = "worker/app/index.js"` and `[assets].directory = "worker/app/public"` for the app),
+  with the operator's database ID, the app's address (workers.dev, or a custom domain) and Restate public key;
 - `legal/terms.md` and `legal/privacy.md`, the operator's documents if they provide them (either or both), which
   the deploy copies into the app's static files;
 - `package.json` (wrangler and the Restate CLI, `"wrangler": "^4"` and `"@restatedev/restate": "^1"`) and
@@ -463,6 +463,9 @@ of processing is in [the operator's records](overview.md#the-operators-records).
 `RAFI_MIN_AGE` too; set them as secrets if you change them.
 
 ## Upgrading
+
+If your `wrangler.app.toml` still points `[assets]` at `worker/app/assets`, change `directory` to
+`"worker/app/public"` when upgrading to the new layout. The URLs `/assets/` and `/participant/assets/` stay the same.
 
 Change `VERSION` (an installation that is a Wrangler environment: its `VERSION.<environment>`, when it has one)
 and push, between events; never to an older release ([Upgrades](upgrades.md#database-migrations)): the migrations

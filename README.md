@@ -143,8 +143,9 @@ and live reload):
 devenv up                                   # open http://localhost:8787/admin
 ```
 
-`devenv --profile mock up` works offline, `devenv --profile workers up` runs it on Cloudflare Workers, under
-`wrangler dev`, and `--profile clerk` signs in with Clerk (keys in `.env`). Without devenv, and for phones and
+`devenv --profile mock up` works offline. `devenv --profile workers up` runs the combined development Worker;
+`devenv --profile artifact up` runs the Nix release's three Workers locally. Add `--profile clerk` with keys
+in `.env` to sign in with Clerk (required for organizer access on the release). Without devenv, and for phones and
 everything else, see [Getting started](docs/development/getting-started.md).
 
 ## License

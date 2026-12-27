@@ -98,11 +98,11 @@ workers:
 # Nothing of an installation's is in the artifact: its configuration (the deploy
 # template's wrangler.app.toml, wrangler.engine.toml and wrangler.live.toml, which
 # point into this layout as worker/) and its legal documents, which deploy.sh
-# copies into app/assets/legal/, are its own. The Workers' recipes run in their
+# copies into app/public/legal/, are its own. The Workers' recipes run in their
 # own directories: they get `out` as an absolute path, and RAFI_VERSION, which
 # crates/server/build.rs compiles in, as `version`.
 
-# Build what a Cloudflare release ships, into one directory: VERSION (`version`: RAFI_VERSION, or git describe), app/ (apps/worker-app: index.js, index_bg.wasm and assets/, without legal/), engine/ and live/ (apps/worker-engine, apps/worker-live: index.js and index_bg.wasm), migrations/ (the D1 migrations, migrations/sqlite's files) and deploy.sh (scripts/cloudflare-deploy.sh).
+# Build what a Cloudflare release ships, into one directory: VERSION (`version`: RAFI_VERSION, or git describe), app/ (apps/worker-app: index.js, index_bg.wasm and public/, without legal/), engine/ and live/ (apps/worker-engine, apps/worker-live: index.js and index_bg.wasm), migrations/ (the D1 migrations, migrations/sqlite's files) and deploy.sh (scripts/cloudflare-deploy.sh).
 cloudflare-artifact version=env("RAFI_VERSION", `git describe --tags --always --dirty 2>/dev/null || echo unknown`) out="build/cloudflare/worker":
     rm -rf "{{ out }}"
     mkdir -p "{{ out }}/migrations"

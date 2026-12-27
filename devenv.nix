@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  inputs,
   ...
 }:
 
@@ -10,6 +11,7 @@
 #   devenv up                     # natively: Restate, the engine, the server and `dx serve`
 #   devenv --profile mock up      # the same, offline: the mock drand chain
 #   devenv --profile workers up   # on Cloudflare Workers, under `wrangler dev`
+#   devenv --profile artifact up  # the Nix release's three Workers, under `wrangler dev`
 #   devenv --profile clerk up     # with Clerk instead of dev auth (combines with the others)
 
 let
@@ -66,10 +68,10 @@ let
   # The server allows RAFI_DEV_AUTH only when built with `dev`.
   rafiFeatures = " --features dev" + lib.optionalString cfg.mockDrand ",mock-drand";
 
-  # The Workers' static files (apps/worker/worker-assets) are rebuilt when their
+  # The Workers' static files (apps/worker/public) are rebuilt when their
   # sources change, or when something else rebuilt them (scripts/workers-check.sh):
   # the stamp records the build.
-  appAssets = "apps/worker/worker-assets";
+  appAssets = "apps/worker/public";
   # The web app's index.html, which the Worker compiles in (not among the
   # static files); `just assets` copies _headers in last, so it marks a build.
   webShell = "apps/web/build/public/index.html";
@@ -94,13 +96,20 @@ let
 in
 {
   options.rafi = {
+    version = lib.mkOption {
+      type = lib.types.strMatching "[0-9]+\\.[0-9]+\\.[0-9]+";
+      default = "0.0.0";
+      description = "Release version compiled into the Cloudflare artifact.";
+    };
+
     stack = lib.mkOption {
       type = lib.types.enum [
         "native"
         "workers"
+        "artifact"
       ];
       default = "native";
-      description = "What `devenv up` runs: the native binaries, or the Workers under `wrangler dev`.";
+      description = "What `devenv up` runs: native binaries, the combined dev Worker or the Cloudflare release.";
     };
 
     mockDrand = lib.mkEnableOption "the mock drand chain (offline; draws are not verifiable)";
@@ -111,6 +120,49 @@ in
   config = lib.mkMerge [
     {
       dotenv.enable = true;
+
+      outputs =
+        let
+          inherit (cfg) version;
+          builders = import ./nix/builders.nix {
+            inherit pkgs lib;
+            inherit (inputs) dioxus workers;
+          };
+          callPackage = lib.callPackageWith (pkgs // builders);
+          web = callPackage ./apps/web { };
+          participant = callPackage ./apps/participant { };
+
+          deployment = builders.buildWorkerDeployment {
+            pname = "rafi-cloudflare-deployment";
+            inherit version;
+            bundles = {
+              app = callPackage ./apps/worker-app {
+                inherit web participant version;
+              };
+              engine = callPackage ./apps/worker-engine { };
+              live = callPackage ./apps/worker-live { };
+            };
+            files = {
+              migrations = builders.trackedSource ./migrations/sqlite (
+                lib.fileset.fileFilter (file: file.hasExt "sql") ./migrations/sqlite
+              );
+              "deploy.sh" = ./scripts/cloudflare-deploy.sh;
+              VERSION = pkgs.writeText "VERSION" "${version}\n";
+            };
+          };
+          tarball = builders.buildWorkerTarball deployment;
+        in
+        {
+          cloudflare = pkgs.linkFarm "rafi-cloudflare-${version}" {
+            worker = deployment;
+            "worker.tar.gz" = tarball;
+          };
+          release = pkgs.mkReleaseArtifacts {
+            name = "rafi";
+            inherit version;
+            artifacts."worker.tar.gz" = tarball;
+          };
+        };
 
       packages = with pkgs; [
         just
@@ -152,17 +204,12 @@ in
           targets = [ "wasm32-unknown-unknown" ];
         };
 
-        # daisyUI for apps/web/tailwind.css, installed on entering the shell.
+        # npm puts the Tailwind CLI on PATH for dx and installs daisyUI.
         javascript = {
           enable = true;
           directory = "${root}/apps/web";
           npm.enable = true;
-          npm.install.enable = true;
-        };
-
-        # dx (built without downloads) runs this tailwindcss.
-        tailwindcss = {
-          enable = true;
+          npm.install.enable = cfg.stack != "artifact";
         };
       };
 
@@ -181,6 +228,10 @@ in
 
         workers.module = {
           rafi.stack = "workers";
+        };
+
+        artifact.module = {
+          rafi.stack = "artifact";
         };
 
         clerk.module = {
@@ -278,6 +329,82 @@ in
       };
     })
 
+    (lib.mkIf (cfg.stack == "artifact") (
+      let
+        installation = "${state}/installation";
+        key = "${state}/restate-identity.pem";
+        openssl = lib.getExe pkgs.openssl;
+        worker = name: {
+          directory = lib.removePrefix "${root}/" installation;
+          config = "wrangler.${name}.toml";
+          persistTo = "${state}/wrangler/state";
+        };
+      in
+      {
+        # The release engine accepts only signed requests, including discovery.
+        services.restate.settings.worker.invoker.request-identity-private-key-pem-file = key;
+        services.restate.deployments.engine = {
+          uri = "${config.wrangler.dev.engine.url}/restate";
+          http1 = true;
+          after = [ "devenv:processes:wrangler-engine" ];
+        };
+
+        # Unpack like an installation. Wrangler needs a writable project, and the
+        # local signing key belongs to this profile, outside the build and archive.
+        tasks."rafi:install-artifact" = {
+          before = [
+            "devenv:processes:restate"
+            "devenv:wrangler:migrate-app"
+          ];
+          exec = ''
+            set -euo pipefail
+            ${requireClerkKeys}
+            mkdir -p "${installation}"
+            cd "${installation}"
+            if [ ! -s "${key}" ]; then
+              ${openssl} genpkey -algorithm ed25519 -out "${key}"
+            fi
+            public=$(${openssl} pkey -in "${key}" -pubout -outform DER | tail -c 32 | ${lib.getExe pkgs.python3Packages.base58})
+            fixture="${root}/testdata/cloudflare-installation"
+            cp "$fixture"/wrangler.{app,live}.toml .
+            sed "s/^RESTATE_IDENTITY_KEYS = .*/RESTATE_IDENTITY_KEYS = \"publickeyv1_$public\"/" \
+              "$fixture/wrangler.engine.toml" > wrangler.engine.toml
+            rm -rf worker
+            mkdir worker
+            tar -xzf ${config.outputs.cloudflare}/worker.tar.gz -C worker
+            cp -R "${legalFixtures}" worker/app/public/legal
+          '';
+        };
+
+        wrangler.dev = {
+          live = worker "live";
+          engine = worker "engine";
+          app = worker "app" // {
+            d1.migrate = [ "DB" ];
+          };
+        };
+
+        # Wrangler reads [secrets].required from the process environment.
+        processes.wrangler-app = {
+          ready.exec = ''curl -fsS "${config.wrangler.dev.app.url}/healthz" | grep -Fxq "ok ${cfg.version}"'';
+          env = {
+            RAFI_PUBLIC_URL = config.wrangler.dev.app.url;
+            RESTATE_INGRESS_URL = restateIngressUrl;
+            RESTATE_AUTH_TOKEN = "local-restate";
+            RAFI_POW_KEY = "local-development-only-local-development-only";
+            RAFI_OPERATOR_NAME = "Local development";
+            RAFI_OPERATOR_EMAIL = "privacy@example.invalid";
+          }
+          # The release has no dev auth. Stand-ins let the public pages load;
+          # add --profile clerk to sign in with a development instance.
+          // lib.optionalAttrs (!cfg.clerk) {
+            CLERK_SECRET_KEY = "sk_test_workerscheck";
+            CLERK_PUBLISHABLE_KEY = "pk_test_cmFmaS10ZXN0LmNsZXJrLmFjY291bnRzLmRldiQ";
+          };
+        };
+      }
+    ))
+
     (lib.mkIf (cfg.stack == "workers") {
       # The Worker under `wrangler dev --env dev`, its local data (D1, Durable
       # Objects) kept across restarts, the D1 migrations applied before it starts.
@@ -309,7 +436,7 @@ in
 
       tasks = {
         # The web app bundle and the participant build ->
-        # apps/worker/worker-assets (`just assets` there), then the fixture
+        # apps/worker/public (`just assets` there), then the fixture
         # legal documents into its legal/ (`just assets` copies none: an
         # installation's deploy brings its own).
         "rafi:app-assets" = {

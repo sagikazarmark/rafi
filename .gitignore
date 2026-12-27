@@ -14,6 +14,7 @@ target/
 
 # The Cloudflare release artifact and tarball (just cloudflare-artifact, cloudflare-tarball)
 /build/
+/result
 
 .env
 .env.local
