@@ -1,4 +1,4 @@
 build/
 .wrangler/
-worker-assets/
+public/
 .dev.vars

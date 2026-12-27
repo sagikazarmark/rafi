@@ -13,7 +13,7 @@
 # package.json, wrangler.app.toml, wrangler.engine.toml, wrangler.live.toml, and legal/ with the
 # operator's terms.md and privacy.md, either or both, if they provide any), with the
 # release unpacked into worker/ (the directory this script is in is the release; the
-# configurations point into it as worker/...: worker/app/index.js, worker/app/assets,
+# configurations point into it as worker/...: worker/app/index.js, worker/app/public,
 # worker/engine/index.js, worker/live/index.js, worker/migrations):
 #
 #   worker/deploy.sh check-remote      no downgrade (Restate's release) and the token works; reads only
@@ -93,7 +93,7 @@
 #     `wrangler deploy` (the class's Durable Object migrations need it); any edit of
 #     wrangler.live.toml, a comment too, deploys it.
 #   upload-app: legal/terms.md and legal/privacy.md, those there are, copied into the app's
-#     static files (worker/app/assets/legal/, replacing what a run before copied); then, if
+#     static files (worker/app/public/legal/, replacing what a run before copied); then, if
 #     the app Worker has ever run a release's code (a version tagged v<version>, in its
 #     current deployment or among its recent versions),
 #     `wrangler versions upload --tag v<version>`, the new version not serving yet: output
@@ -541,7 +541,7 @@ cmd_upload_app() {
   local id installed=no
   require_env CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
   step "the legal documents"
-  copy_legal "$PWD/legal" "$RELEASE/app/assets"
+  copy_legal "$PWD/legal" "$RELEASE/app/public"
   step "app Worker $APP_NAME"
   cf_deployed "$APP_NAME"
   if [ "$WORKER_EXISTS" = no ]; then
@@ -947,7 +947,7 @@ cmd_cleanup() {
 
 cmd_dry_run() {
   step "the legal documents"
-  copy_legal "$PWD/legal" "$RELEASE/app/assets"
+  copy_legal "$PWD/legal" "$RELEASE/app/public"
   read_names
   step "dry run of Rafi $VERSION done: nothing deployed"
 }

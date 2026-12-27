@@ -68,10 +68,10 @@ let
   # The server allows RAFI_DEV_AUTH only when built with `dev`.
   rafiFeatures = " --features dev" + lib.optionalString cfg.mockDrand ",mock-drand";
 
-  # The Workers' static files (apps/worker/worker-assets) are rebuilt when their
+  # The Workers' static files (apps/worker/public) are rebuilt when their
   # sources change, or when something else rebuilt them (scripts/workers-check.sh):
   # the stamp records the build.
-  appAssets = "apps/worker/worker-assets";
+  appAssets = "apps/worker/public";
   # The web app's index.html, which the Worker compiles in (not among the
   # static files); `just assets` copies _headers in last, so it marks a build.
   webShell = "apps/web/build/public/index.html";
@@ -372,7 +372,7 @@ in
             rm -rf worker
             mkdir worker
             tar -xzf ${config.outputs.cloudflare}/worker.tar.gz -C worker
-            cp -R "${legalFixtures}" worker/app/assets/legal
+            cp -R "${legalFixtures}" worker/app/public/legal
           '';
         };
 
@@ -436,7 +436,7 @@ in
 
       tasks = {
         # The web app bundle and the participant build ->
-        # apps/worker/worker-assets (`just assets` there), then the fixture
+        # apps/worker/public (`just assets` there), then the fixture
         # legal documents into its legal/ (`just assets` copies none: an
         # installation's deploy brings its own).
         "rafi:app-assets" = {

@@ -23,7 +23,7 @@ command = "worker-build --release"
 # go to the Worker (routes, the web app's shell, /restate/). No single-page
 # fallback: a missing file is a 404.
 [assets]
-directory = "./worker-assets"
+directory = "./public"
 binding = "ASSETS"
 
 [[d1_databases]]

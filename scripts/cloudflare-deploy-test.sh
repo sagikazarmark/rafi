@@ -252,7 +252,7 @@ mkdir "$INSTALL/legal"
 printf -- '---\nversion: test-1\n---\n# Terms\n' >"$INSTALL/legal/terms.md"
 printf -- '---\nversion: test-1\n---\n# Privacy notice\n' >"$INSTALL/legal/privacy.md"
 RELEASE="$INSTALL/worker"
-mkdir -p "$RELEASE/app/assets" "$RELEASE/engine" "$RELEASE/live" "$RELEASE/migrations"
+mkdir -p "$RELEASE/app/public" "$RELEASE/engine" "$RELEASE/live" "$RELEASE/migrations"
 touch "$RELEASE/app/index.js" "$RELEASE/app/index_bg.wasm" "$RELEASE/engine/index.js" "$RELEASE/engine/index_bg.wasm"
 echo 'export { RaffleRoom, default };' >"$RELEASE/live/index.js"
 echo 'wasm' >"$RELEASE/live/index_bg.wasm"
@@ -376,11 +376,11 @@ only_dry_runs "dry-run: nothing but the three dry runs"
 not_logged "no environment given to wrangler" "wrangler-env"
 ran "dry-run: the names from the dry runs" 0 "live Worker: rafi-live (" "app Worker: rafi-app (" \
   "engine Worker: rafi-engine-v0-1-0 ("
-if cmp -s "$INSTALL/legal/terms.md" "$RELEASE/app/assets/legal/terms.md" \
-  && cmp -s "$INSTALL/legal/privacy.md" "$RELEASE/app/assets/legal/privacy.md"; then
+if cmp -s "$INSTALL/legal/terms.md" "$RELEASE/app/public/legal/terms.md" \
+  && cmp -s "$INSTALL/legal/privacy.md" "$RELEASE/app/public/legal/privacy.md"; then
   pass "dry-run copies legal/ into the app's static files"
 else
-  fail "legal/ isn't in $RELEASE/app/assets/legal"
+  fail "legal/ isn't in $RELEASE/app/public/legal"
 fi
 # The documents are the operator's, each optional: one alone is copied alone, and what a run
 # before copied doesn't outlive its removal.
@@ -389,17 +389,17 @@ mkdir "$INSTALL/legal"
 cp "$TMP/legal.aside/terms.md" "$INSTALL/legal/"
 ds dry-run
 ran "dry-run with the terms alone" 0 "copied terms.md from" "dry run of Rafi 0.1.0 done"
-if [ -f "$RELEASE/app/assets/legal/terms.md" ] && [ ! -e "$RELEASE/app/assets/legal/privacy.md" ]; then
+if [ -f "$RELEASE/app/public/legal/terms.md" ] && [ ! -e "$RELEASE/app/public/legal/privacy.md" ]; then
   pass "the terms alone are copied, the privacy notice a run before copied gone"
 else
-  fail "the app's legal/ after the terms alone: $(ls "$RELEASE/app/assets/legal" 2>&1)"
+  fail "the app's legal/ after the terms alone: $(ls "$RELEASE/app/public/legal" 2>&1)"
 fi
 rm -rf "$INSTALL/legal"
 ds dry-run
 ran "dry-run with no legal/ at all" 0 "no legal documents in" "dry run of Rafi 0.1.0 done"
-if [ ! -e "$RELEASE/app/assets/legal" ]; then pass "no legal/ among the app's static files"; else fail "the app's legal/ outlived the installation's"; fi
+if [ ! -e "$RELEASE/app/public/legal" ]; then pass "no legal/ among the app's static files"; else fail "the app's legal/ outlived the installation's"; fi
 mv "$TMP/legal.aside" "$INSTALL/legal"
-rm -rf "$RELEASE/app/assets/legal"
+rm -rf "$RELEASE/app/public/legal"
 
 # Filled in, as an installation does.
 sed -i.orig "s/00000000-0000-0000-0000-000000000000/$DB_ID/" "$APP" "$ENGINE" "$LIVE"
@@ -538,7 +538,7 @@ restore
 add_env eu
 ds dry-run CLOUDFLARE_ENV=eu
 ran "dry-run in an environment" 0 "dry run of Rafi 0.1.0 done" "engine Worker: rafi-engine-eu-v0-1-0 ("
-rm -rf "$RELEASE/app/assets/legal"
+rm -rf "$RELEASE/app/public/legal"
 restore
 echo "== migrate"
 ds migrate
@@ -627,7 +627,7 @@ ran "Cloudflare failing: refused" 1 "the Worker rafi-live's deployments: HTTP 50
 not_logged "nothing deployed when Cloudflare fails" "--tag"
 
 echo "== upload-app"
-rm -rf "$RELEASE/app/assets/legal"
+rm -rf "$RELEASE/app/public/legal"
 echo '{}' | state
 ds upload-app
 ran "no app Worker: refused, its secrets first" 1 "the app Worker rafi-app doesn't exist" "secret bulk .dev.vars -c wrangler.app.toml"
@@ -649,7 +649,7 @@ in_order "wrangler deploy of the app, tagged" "wrangler deploy -c $APP --tag v0.
 not_logged "nothing uploaded on a first install" "versions upload"
 outputs_are "a first install's output" "app_promoted=true"
 reported "a first install's report" "### App Worker \`rafi-app\`" "A first install: Rafi v0.1.0 deployed directly."
-if cmp -s "$INSTALL/legal/privacy.md" "$RELEASE/app/assets/legal/privacy.md"; then pass "legal/ copied in"; else fail "legal/ not copied"; fi
+if cmp -s "$INSTALL/legal/privacy.md" "$RELEASE/app/public/legal/privacy.md"; then pass "legal/ copied in"; else fail "legal/ not copied"; fi
 app_state "v0.0.9" ""
 ds upload-app
 ran "an upgrade: a version uploaded" 0 "a release ran here before"
@@ -1059,7 +1059,7 @@ app_state "v0.0.9" ""
 ds upload-app RAFI_ARTIFACTS_DIR="$ARTIFACTS"
 json_is "upload-app: wrangler's ND-JSON of the upload" "$ARTIFACTS/upload-app/wrangler-versions-upload-app.ndjson" \
   'select(.type == "version-upload") | .version_id == "1b2c3d4e-0000-4000-8000-000000000001"'
-rm -rf "$RELEASE/app/assets/legal"
+rm -rf "$RELEASE/app/public/legal"
 ds promote-app RAFI_APP_VERSION_ID=1b2c3d4e-0000-4000-8000-000000000001 RAFI_ARTIFACTS_DIR="$ARTIFACTS"
 for what in versions-deploy-app triggers-deploy-app; do
   json_is "promote-app: wrangler's ND-JSON of $what" "$ARTIFACTS/promote-app/wrangler-$what.ndjson" '.type == "wrangler-session"'
@@ -1105,7 +1105,7 @@ if grep -rqF -e cf-token -e rs-token "$ARTIFACTS" "$INSTALL/rafi-artifacts"; the
 else
   pass "no token among the artifacts ($(find "$ARTIFACTS" "$INSTALL/rafi-artifacts" -type f | wc -l | tr -d ' ') files)"
 fi
-rm -rf "$INSTALL/rafi-artifacts" "$RELEASE/app/assets/legal"
+rm -rf "$INSTALL/rafi-artifacts" "$RELEASE/app/public/legal"
 
 if [ "$FAILED" != 0 ]; then
   echo "cloudflare-deploy-test: $FAILED FAILED, $PASSED passed" >&2

@@ -185,7 +185,7 @@ the engine's (`rafi-cloudflare-engine` under `/restate`, deployed as `apps/worke
 state (D1, Durable Objects) is kept across restarts in `apps/worker/.wrangler/state`:
 
 ```sh
-just apps/worker/ assets                                  # web app bundle + participant build -> apps/worker/worker-assets (no legal documents)
+just apps/worker/ assets                                  # web app bundle + participant build -> apps/worker/public (no legal documents)
 (cd apps/worker && wrangler d1 migrations apply rafi --local --env dev)
 (cd apps/worker && wrangler dev --env dev)   # http://127.0.0.1:8787, dev auth, mock drand
 # Restate with its ingress on :18080 (the dev Worker's RESTATE_INGRESS_URL), then register the engine, which is

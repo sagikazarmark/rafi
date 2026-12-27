@@ -6,7 +6,7 @@ Workers release, one asset, `worker.tar.gz` (`just cloudflare-artifact`, packed 
 with at the top level of the archive:
 
 - `VERSION`;
-- `app/`: the app Worker (`apps/worker-app`), `index.js` and `index_bg.wasm`, and its static files, `assets/`
+- `app/`: the app Worker (`apps/worker-app`), `index.js` and `index_bg.wasm`, and its static files, `public/`
   (without `legal/`, an installation's);
 - `engine/`: the raffle engine Worker (`apps/worker-engine`), `index.js` and `index_bg.wasm`;
 - `live/`: the live Worker (`apps/worker-live`, the `RaffleRoom` Durable Objects), `index.js` and `index_bg.wasm`;

@@ -7,7 +7,7 @@
 # (workers_dev = true, a custom domain's routes commented out).
 # Then the tarball (worker.tar.gz, its files at the top level: VERSION, app/,
 # engine/, live/, migrations/, deploy.sh; each Worker's index.js and
-# index_bg.wasm in its own directory, the app's assets/ beside them): its
+# index_bg.wasm in its own directory, the app's public/ beside them): its
 # layout and each Worker's exports checked (RaffleRoom the live Worker's
 # alone); then a copy of the fixture with the tarball unpacked into its
 # worker/, as an installation's workflow unpacks it, runs
@@ -80,20 +80,20 @@ $SHA256 "$TARBALL"
 listing="$(tar -tzf "$TARBALL")"
 top="$(echo "$listing" | cut -d/ -f1 | LC_ALL=C sort -u | tr '\n' ' ')"
 [ "$top" = "VERSION app deploy.sh engine live migrations " ] || fail "worker.tar.gz has at its top level: $top"
-for file in VERSION deploy.sh app/index.js app/index_bg.wasm app/assets/_headers \
-  app/assets/assets/tailwind.css app/assets/participant/fallback.js engine/index.js \
+for file in VERSION deploy.sh app/index.js app/index_bg.wasm app/public/_headers \
+  app/public/assets/tailwind.css app/public/participant/fallback.js engine/index.js \
   engine/index_bg.wasm live/index.js live/index_bg.wasm migrations/0001_init.sql; do
   grep -qx "$file" <<<"$listing" || fail "worker.tar.gz has no $file"
 done
 # Each Worker is its module and its WebAssembly (the app's static files besides), nothing
 # of worker-build's else (shim.mjs, package.json); migrations/ the D1 migrations' files alone.
-! grep -vE '^(app|engine|live)/(index\.js|index_bg\.wasm)?$|^app/assets/' \
+! grep -vE '^(app|engine|live)/(index\.js|index_bg\.wasm)?$|^app/public/' \
   <<<"$(grep -E '^(app|engine|live)/' <<<"$listing")" \
-  || fail "worker.tar.gz has more than index.js and index_bg.wasm (and the app's assets/) in app/, engine/ or live/"
+  || fail "worker.tar.gz has more than index.js and index_bg.wasm (and the app's public/) in app/, engine/ or live/"
 ! grep -vE '^migrations/([0-9]{4}_[a-z0-9_]+\.sql)?$' <<<"$(grep '^migrations/' <<<"$listing")" \
   || fail "worker.tar.gz has more than the D1 migrations' .sql files in migrations/"
-! grep -q '^app/assets/legal' <<<"$listing" || fail "worker.tar.gz has app/assets/legal/: an installation's"
-! grep -Eq '^app/assets/((.*/)?index\.html|.*\.(gz|br))$' <<<"$listing" \
+! grep -q '^app/public/legal' <<<"$listing" || fail "worker.tar.gz has app/public/legal/: an installation's"
+! grep -Eq '^app/public/((.*/)?index\.html|.*\.(gz|br))$' <<<"$listing" \
   || fail "Workers Assets includes an embedded HTML page or a precompressed file"
 echo "ok   worker.tar.gz: VERSION, app/, engine/, live/, migrations/ and deploy.sh"
 
@@ -178,10 +178,10 @@ dir="$OUT/installation"
 installation "$dir"
 # Follow each embedded page's references through the glue to its WebAssembly.
 for client in web participant; do
-  assets="$dir/worker/app/assets"
-  if [ "$client" = participant ]; then assets="$assets/participant"; fi
-  glue=("$assets"/assets/rafi-"$client"-dxh*.js)
-  wasm=("$assets"/assets/rafi-"$client"_bg-dxh*.wasm)
+  public="$dir/worker/app/public"
+  if [ "$client" = participant ]; then public="$public/participant"; fi
+  glue=("$public"/assets/rafi-"$client"-dxh*.js)
+  wasm=("$public"/assets/rafi-"$client"_bg-dxh*.wasm)
   [ "${#glue[@]}" = 1 ] && [ -s "${glue[0]}" ] || fail "expected one $client script"
   [ "${#wasm[@]}" = 1 ] && [ -s "${wasm[0]}" ] || fail "expected one $client Wasm module"
   LC_ALL=C grep -aFq "${glue[0]##*/}" "$dir/worker/app/index_bg.wasm" \
@@ -209,7 +209,7 @@ done
 [ -x "$dir/worker/deploy.sh" ] || fail "worker/deploy.sh isn't executable"
 dry_run "$dir"
 # The fixture has no legal documents (each is the operator's, and optional): none copied.
-[ ! -e "$dir/worker/app/assets/legal" ] || fail "deploy.sh put legal documents the installation hasn't into worker/app/assets/legal/"
+[ ! -e "$dir/worker/app/public/legal" ] || fail "deploy.sh put legal documents the installation hasn't into worker/app/public/legal/"
 echo "ok   deploy.sh copied no legal documents, the installation having none"
 grep -qF "Rafi $VERSION (the release's VERSION)" <<<"$DRY" || fail "deploy.sh didn't read the release's VERSION"
 check_dry_run "$dir" rafi-app rafi-live rafi-engine ""

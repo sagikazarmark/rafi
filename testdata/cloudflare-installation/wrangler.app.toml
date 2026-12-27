@@ -17,7 +17,7 @@ preview_urls = false
 
 # The web app's files and your legal documents, if any (deploy.sh copies legal/ in).
 [assets]
-directory = "worker/app/assets"
+directory = "worker/app/public"
 binding = "ASSETS"
 
 # Your database; the same ID in all three files.

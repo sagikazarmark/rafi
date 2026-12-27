@@ -1,7 +1,7 @@
 set default-list
 set ignore-comments
 
-# Assemble the static files (apps/worker/worker-assets, which wrangler.toml points at).
+# Assemble the static files (apps/worker/public, which wrangler.toml points at).
 assets:
     {{ just_executable() }} ../worker/ assets
 
@@ -18,4 +18,4 @@ artifact out: assets build
     rm -rf "{{ out }}"
     mkdir -p "{{ out }}"
     cp build/index.js build/index_bg.wasm "{{ out }}/"
-    cp -R ../worker/worker-assets "{{ out }}/assets"
+    cp -R ../worker/public "{{ out }}/public"

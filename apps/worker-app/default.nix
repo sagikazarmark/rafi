@@ -17,9 +17,9 @@ buildWorkerBundle {
   };
 
   files = {
-    "assets/_headers" = ../worker/_headers;
-    "assets/assets" = "${web}/public/assets";
-    "assets/participant/assets" = "${participant}/public/assets";
-    "assets/participant/fallback.js" = "${participant}/public/fallback.js";
+    "public/_headers" = ../worker/_headers;
+    "public/assets" = "${web}/public/assets";
+    "public/participant/assets" = "${participant}/public/assets";
+    "public/participant/fallback.js" = "${participant}/public/fallback.js";
   };
 }

@@ -229,7 +229,7 @@ them); the fake server is stopped on exit and on a signal). Then `just cloudflar
 (`scripts/cloudflare-tarball-check.sh`, CI's as `0.0.0`, a development build) builds `worker.tar.gz` as a tag
 builds it and checks it, in `build/cloudflare/check`: that the fixture's `wrangler.app.toml` puts the app on
 workers.dev by default (`workers_dev = true`, the custom domain's `routes` commented out); then the tarball's layout
-(each Worker's `index.js` and `index_bg.wasm` and nothing else of `worker-build`'s, the app's `assets/` beside them)
+(each Worker's `index.js` and `index_bg.wasm` and nothing else of `worker-build`'s, the app's `public/` beside them)
 and each Worker's exports. It checks that both pages embedded in the app Worker reference the scripts in the
 archive and that those scripts reference the matching Wasm modules. The same script can check a
 [Nix build](releasing.md#with-nix). It unpacks the archive into a copy of the template's `worker/`, whose `worker/deploy.sh

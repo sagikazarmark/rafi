@@ -1,6 +1,6 @@
 # Workers Assets' headers on the static files
 # (https://developers.cloudflare.com/workers/static-assets/headers/):
-# `just assets` copies this file into worker-assets/.
+# `just assets` copies this file into public/.
 # Rules here don't apply to the Worker's own responses, which carry theirs
 # from security_headers in crates/server/src/lib.rs: the web app's page
 # (index.html, which isn't among these files) included, with its

@@ -59,7 +59,7 @@ LEGAL_FIXTURE=
 cleanup() {
   for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
   wait 2>/dev/null || true
-  if [ -n "$LEGAL_FIXTURE" ]; then rm -rf "$ROOT/apps/worker/worker-assets/legal"; fi
+  if [ -n "$LEGAL_FIXTURE" ]; then rm -rf "$ROOT/apps/worker/public/legal"; fi
   rm -rf "$STATE"
 }
 trap cleanup EXIT
@@ -284,7 +284,7 @@ if command -v dx >/dev/null; then
     --var CLERK_SECRET_KEY:sk_test_workerscheck
     --var CLERK_PUBLISHABLE_KEY:pk_test_cmFmaS10ZXN0LmNsZXJrLmFjY291bnRzLmRldiQ
     --var "RAFI_OPERATOR_NAME:Workers Check" --var RAFI_OPERATOR_EMAIL:privacy@workers-check.invalid)
-  legal="$ROOT/apps/worker/worker-assets/legal"
+  legal="$ROOT/apps/worker/public/legal"
   # documents <port>: the Worker served on <port> with the secrets, the one before stopped.
   documents() {
     kill "${PIDS[${#PIDS[@]}-1]}" 2>/dev/null || true
