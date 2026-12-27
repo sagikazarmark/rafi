@@ -1,6 +1,7 @@
 {
   buildWorker,
   buildWorkerBundle,
+  linkFarm,
   web,
   participant,
   version,
@@ -16,10 +17,10 @@ buildWorkerBundle {
     '';
   };
 
-  files = {
-    "public/_headers" = ../worker/_headers;
-    "public/assets" = "${web}/public/assets";
-    "public/participant/assets" = "${participant}/public/assets";
-    "public/participant/fallback.js" = "${participant}/public/fallback.js";
+  assets = linkFarm "rafi-public" {
+    _headers = ../worker/_headers;
+    assets = "${web}/public/assets";
+    "participant/assets" = "${participant}/public/assets";
+    "participant/fallback.js" = "${participant}/public/fallback.js";
   };
 }

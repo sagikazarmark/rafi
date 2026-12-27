@@ -234,16 +234,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798384694,
-        "narHash": "sha256-KJ7HDcVW7e3fFUUGEzbInE8fPOBsJ+fq89PlUtpEk9k=",
+        "lastModified": 1798399543,
+        "narHash": "sha256-2jANFz6H3WUqWB7CIODLfZUW8017eXkkKwhgYDky+eM=",
         "owner": "sagikazarmark",
         "repo": "workers.nix",
-        "rev": "027cec1174cfca23061ac48b2ffd9047a6b6ca26",
+        "rev": "e223f2f34966cfad1981689c3483d033d9b07d50",
         "type": "github"
       },
       "original": {
         "owner": "sagikazarmark",
-        "ref": "v0.1.0",
+        "ref": "v0.2.0",
         "repo": "workers.nix",
         "type": "github"
       }
