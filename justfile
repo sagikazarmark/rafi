@@ -115,22 +115,8 @@ cloudflare-artifact version=env("RAFI_VERSION", `git describe --tags --always --
     echo "{{ version }}" >"{{ out }}/VERSION"
 
 # Package a Cloudflare release of `version`.
-cloudflare-tarball version out="build/cloudflare": (cloudflare-artifact version out / "worker") (_cloudflare-pack out)
-
-_cloudflare-pack out:
-    rm -f "{{ absolute_path(out / "worker.tar.gz") }}"
-
-    # The same bytes from the same files (sorted, every time source_date_epoch,
-    # no owner, modes 644 and 755, gzip without a name or a time): two builds
-    # of a tag can be compared. GNU tar (the devenv shell's). No leading
-    # directory: an installation unpacks it into its worker/ as it is.
-    # tar runs gzip itself: piped, sh (no pipefail) would hide tar's failure.
-    tar -C "{{ absolute_path(out / "worker") }}" \
-        --sort=name --mtime="@{{ source_date_epoch }}" \
-        --owner=0 --group=0 --numeric-owner --mode=u+rwX,go=rX \
-        --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
-        --use-compress-program="gzip -9 -n" \
-        -cf "{{ absolute_path(out / "worker.tar.gz") }}" VERSION app deploy.sh engine live migrations
+cloudflare-tarball version out="build/cloudflare": (cloudflare-artifact version out / "worker")
+    SOURCE_DATE_EPOCH={{ source_date_epoch }} ./scripts/cloudflare-pack.sh "{{ out }}/worker" "{{ out }}/worker.tar.gz"
 
 # Check deploy.sh (scripts/cloudflare-deploy-test.sh): each subcommand against a stubbed wrangler and Restate.
 cloudflare-deploy-test:

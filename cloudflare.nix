@@ -41,31 +41,30 @@ let
       inherit src;
     };
 
-  frontend = root: args: dx.buildDioxusBundle (project dioxus root // { fullstack = false; } // args);
-  participant = frontend ./apps/participant { injectLoadingScripts = false; };
+  # Cloudflare compresses at the edge. Leave precompression to native builds.
+  frontend =
+    name: args:
+    dx.buildDioxusBundle (
+      project dioxus (./apps + "/${name}")
+      // {
+        fullstack = false;
+        postPatch = ''
+          substituteInPlace apps/${name}/Dioxus.toml \
+            --replace-fail 'pre_compress = true' 'pre_compress = false'
+        '';
+      }
+      // args
+    );
+  participant = frontend "participant" { injectLoadingScripts = false; };
   nodeModules = pkgs.importNpmLock.buildNodeModules {
     npmRoot = ./apps/web;
     inherit (pkgs) nodejs;
   };
-  web = frontend ./apps/web {
+  web = frontend "web" {
     preBuild = ''
       ln -s ${nodeModules}/node_modules apps/web/node_modules
     '';
   };
-
-  # include_str! embeds the shell and loader with the final hashed asset names.
-  # Assemble Workers Assets from those very same builds.
-  linkFrontends = ''
-    ln -s ${web} apps/web/build
-    ln -s ${participant} apps/participant/build
-  '';
-  assets = pkgs.runCommand "rafi-worker-assets" { nativeBuildInputs = [ pkgs.just ]; } ''
-    mkdir -p apps/{web,participant,worker}
-    ${linkFrontends}
-    cp ${src}/apps/worker/{justfile,_headers} apps/worker/
-    just apps/worker/ _assets
-    mv apps/worker/worker-assets "$out"
-  '';
 
   buildWorker = root: args: cf.buildWorker (project workers root // args);
   deployment = cf.buildWorkerDeployment {
@@ -75,9 +74,18 @@ let
       app = cf.buildWorkerBundle {
         worker = buildWorker ./apps/worker-app {
           env.RAFI_VERSION = version;
-          preBuild = linkFrontends;
+          # include_str! embeds each public/index.html with its hashed asset names.
+          preBuild = ''
+            ln -s ${web} apps/web/build
+            ln -s ${participant} apps/participant/build
+          '';
         };
-        inherit assets;
+        files = {
+          "assets/_headers" = ./apps/worker/_headers;
+          "assets/assets" = "${web}/public/assets";
+          "assets/participant/assets" = "${participant}/public/assets";
+          "assets/participant/fallback.js" = "${participant}/public/fallback.js";
+        };
       };
       engine = cf.buildWorkerBundle { worker = buildWorker ./apps/worker-engine { }; };
       live = cf.buildWorkerBundle { worker = buildWorker ./apps/worker-live { }; };
@@ -93,15 +101,11 @@ let
       VERSION = pkgs.writeText "VERSION" "${version}\n";
     };
   };
+  tarball = pkgs.runCommand "worker.tar.gz" { allowedReferences = [ ]; } ''
+    bash ${./scripts/cloudflare-pack.sh} ${deployment} "$out"
+  '';
 in
-pkgs.runCommand "rafi-cloudflare-${version}"
-  {
-    nativeBuildInputs = [ pkgs.just ];
-    allowedReferences = [ ];
-  }
-  ''
-    mkdir "$out"
-    cp -R ${deployment} "$out/worker"
-    cp ${./justfile} justfile
-    just _cloudflare-pack "$out"
-  ''
+pkgs.linkFarm "rafi-cloudflare-${version}" {
+  worker = deployment;
+  "worker.tar.gz" = tarball;
+}

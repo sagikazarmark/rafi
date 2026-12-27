@@ -105,9 +105,11 @@ nix build "$out" --out-link result
 Add new source files and assets to Git first. [The build](../../cloudflare.nix) uses
 [dioxus.nix](https://github.com/sagikazarmark/dioxus.nix) for the web app and participant page and
 [workers.nix](https://github.com/sagikazarmark/workers.nix) for the three production Workers.
-`buildWorkerBundle` packages each Worker with its runtime files. The app bundle also includes the assets
-matching the two embedded HTML pages. `buildWorkerDeployment` combines the bundles with the D1 migrations,
-`deploy.sh` and `VERSION` before archiving. Nix fetches the Rust and npm dependencies
+`buildWorkerBundle` packages each Worker with its runtime files. The app embeds both `index.html` files
+and takes the two asset directories and `fallback.js` directly from the same Dioxus builds. Cloudflare
+compresses these files at the edge, so those builds skip precompression. `buildWorkerDeployment` combines
+the bundles with the D1 migrations, `deploy.sh` and `VERSION`. Both Nix and `just` use the same
+[archive script](../../scripts/cloudflare-pack.sh). Nix fetches the Rust and npm dependencies
 from the lockfiles, so no local `npm install` or prior build is needed.
 
 ### With GitHub Actions
