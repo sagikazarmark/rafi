@@ -15,9 +15,10 @@ let
   cf = workers.lib.platformFromCargoLock tools;
 
   # Only workspace sources, never local builds, node_modules or .dev.vars.
+  tracked = lib.fileset.gitTracked ./.;
   src = lib.fileset.toSource {
     root = ./.;
-    fileset = lib.fileset.intersection (lib.fileset.gitTracked ./.) (
+    fileset = lib.fileset.intersection tracked (
       lib.fileset.unions [
         ./Cargo.toml
         ./Cargo.lock
@@ -58,13 +59,40 @@ let
     ln -s ${web} apps/web/build
     ln -s ${participant} apps/participant/build
   '';
-  worker = root: args: cf.buildWorker (project workers root // args);
-  app = worker ./apps/worker-app {
-    env.RAFI_VERSION = version;
-    preBuild = linkFrontends;
+  assets = pkgs.runCommand "rafi-worker-assets" { nativeBuildInputs = [ pkgs.just ]; } ''
+    mkdir -p apps/{web,participant,worker}
+    ${linkFrontends}
+    cp ${src}/apps/worker/{justfile,_headers} apps/worker/
+    just apps/worker/ _assets
+    mv apps/worker/worker-assets "$out"
+  '';
+
+  buildWorker = root: args: cf.buildWorker (project workers root // args);
+  deployment = cf.buildWorkerDeployment {
+    pname = "rafi-cloudflare-deployment";
+    inherit version;
+    bundles = {
+      app = cf.buildWorkerBundle {
+        worker = buildWorker ./apps/worker-app {
+          env.RAFI_VERSION = version;
+          preBuild = linkFrontends;
+        };
+        inherit assets;
+      };
+      engine = cf.buildWorkerBundle { worker = buildWorker ./apps/worker-engine { }; };
+      live = cf.buildWorkerBundle { worker = buildWorker ./apps/worker-live { }; };
+    };
+    files = {
+      migrations = lib.fileset.toSource {
+        root = ./migrations/sqlite;
+        fileset = lib.fileset.intersection tracked (
+          lib.fileset.fileFilter (file: file.hasExt "sql") ./migrations/sqlite
+        );
+      };
+      "deploy.sh" = ./scripts/cloudflare-deploy.sh;
+      VERSION = pkgs.writeText "VERSION" "${version}\n";
+    };
   };
-  engine = worker ./apps/worker-engine { };
-  live = worker ./apps/worker-live { };
 in
 pkgs.runCommand "rafi-cloudflare-${version}"
   {
@@ -72,17 +100,8 @@ pkgs.runCommand "rafi-cloudflare-${version}"
     allowedReferences = [ ];
   }
   ''
-    mkdir -p apps/{web,participant,worker} "$out/worker"/{app,engine,live,migrations}
-    ${linkFrontends}
-    cp ${src}/apps/worker/{justfile,_headers} apps/worker/
-    just apps/worker/ _assets
-    mv apps/worker/worker-assets "$out/worker/app/assets"
-    cp ${app}/index{.js,_bg.wasm} "$out/worker/app/"
-    cp ${engine}/index{.js,_bg.wasm} "$out/worker/engine/"
-    cp ${live}/index{.js,_bg.wasm} "$out/worker/live/"
-    cp ${src}/migrations/sqlite/*.sql "$out/worker/migrations/"
-    install -m755 ${./scripts/cloudflare-deploy.sh} "$out/worker/deploy.sh"
-    echo ${version} > "$out/worker/VERSION"
+    mkdir "$out"
+    cp -R ${deployment} "$out/worker"
     cp ${./justfile} justfile
     just _cloudflare-pack "$out"
   ''
