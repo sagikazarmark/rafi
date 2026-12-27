@@ -102,8 +102,8 @@ nix build "$out" --out-link result
 ./scripts/cloudflare-tarball-check.sh result/worker.tar.gz build/cloudflare/check
 ```
 
-Add new source files and assets to Git first. The [outputs in `devenv.nix`](../../devenv.nix) use
-[shared builders](../../nix/builders.nix) backed by
+Add new source files and assets to Git first. The [outputs in `devenv.nix`](../../devenv.nix) wire together
+the `default.nix` builds in each app's directory. They use [shared builders](../../nix/builders.nix) backed by
 [dioxus.nix](https://github.com/sagikazarmark/dioxus.nix) for the web app and participant page and
 [workers.nix](https://github.com/sagikazarmark/workers.nix) for the three production Workers.
 `buildWorkerBundle` packages each Worker with its runtime files. The app embeds both `index.html` files

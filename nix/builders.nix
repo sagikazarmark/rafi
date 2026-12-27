@@ -21,12 +21,12 @@ let
       fileset = lib.fileset.intersection tracked fileset;
     };
 
-  # Keep docs, CI and other non-workspace changes out of the Rust build inputs.
+  # Editing build definitions alone shouldn't invalidate the Rust sources.
   src = trackedSource workspace (
     lib.fileset.unions [
       ../Cargo.toml
       ../Cargo.lock
-      ../apps
+      (lib.fileset.fileFilter (file: file.name != "default.nix") ../apps)
       ../crates
       ../testbeds
       ../migrations
