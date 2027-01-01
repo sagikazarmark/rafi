@@ -21,7 +21,7 @@ rafi-store = { workspace = true }
 
 anyhow = { workspace = true }
 clap = { version = "4", features = ["derive", "env"] }
-figment = { version = "0.10", features = ["env", "json", "toml"] }
+figment = { version = "0.11", features = ["env", "json", "toml"] }
 restate-config = "0.6"
 restate-ext = { version = "0.6", features = ["shutdown"] }
 # `http_server` serves the endpoint; `rust_crypto` verifies configured identity keys;
@@ -37,4 +37,4 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 mock-drand = ["rafi-engine/mock-drand"]
 
 [dev-dependencies]
-figment = { version = "0.10", features = ["env", "json", "toml", "test"] }
+figment = { version = "0.11", features = ["env", "json", "toml", "test"] }
